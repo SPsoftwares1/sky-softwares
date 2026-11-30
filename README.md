@@ -23,7 +23,7 @@ cargo run -- add "First mission"
 cargo run -- list
 ```
 
-See [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), and [employment engine](docs/EMPLOYMENT_ENGINE.md).
+See [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [employment engine](docs/EMPLOYMENT_ENGINE.md), and the [pattern atlas](docs/PATTERN_ATLAS.md).
 
 ## Principles
 
