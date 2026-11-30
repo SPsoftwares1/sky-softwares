@@ -1,0 +1,19 @@
+campaign "Systems portfolio" {
+  mission "Implement ledger filters" {
+    engine rust
+    priority 2
+    requires "crypt"
+  }
+
+  mission "Build worker pool" {
+    engine cpp
+    priority 3
+    requires "scheduler"
+  }
+
+  mission "Write parser utility" {
+    engine zig
+    priority 1
+    requires "rune"
+  }
+}
