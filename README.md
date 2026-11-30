@@ -5,9 +5,9 @@
 ## Modules
 
 - **Crypt (Rust):** mission/task CLI and durable local state.
-- **Grave Scheduler (C++):** planned worker scheduling, concurrency and backpressure experiments.
-- **Rune (Zig):** planned low-level utilities and memory-conscious tools.
-- **Necropolis:** planned modular runtime for agents, skills, tool boundaries and execution.
+- **Grave Scheduler (C++):** initial worker-pool library scaffold committed; tests and validation pending.
+- **Rune (Zig):** initial Zig utility scaffold committed; implementation is minimal.
+- **Necropolis:** planned modular runtime for agents, skills, tool boundaries and execution.\n- **DK Language (DKL):** proposed DSL for polyglot mission plans, specification and sample committed.
 - **Employment Engine:** workflows for researching roles, tracking applications and connecting requirements to portfolio evidence.
 
 ## Current status
@@ -23,7 +23,7 @@ cargo run -- add "First mission"
 cargo run -- list
 ```
 
-See [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [employment engine](docs/EMPLOYMENT_ENGINE.md), and the [pattern atlas](docs/PATTERN_ATLAS.md).
+See [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [employment engine](docs/EMPLOYMENT_ENGINE.md), the [pattern atlas](docs/PATTERN_ATLAS.md), [DKL specification](dk-lang/DKL_SPEC.md), and [polyglot ABI design](polyglot/ABI.md).
 
 ## Principles
 
