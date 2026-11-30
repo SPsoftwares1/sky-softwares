@@ -12,7 +12,7 @@
 
 ## Current status
 
-The repository is in its initial bootstrap phase. **Crypt** is the first implementation target.
+**Crypt v0.1 scaffold:** mission creation, listing, completion, JSON persistence, and unit tests are implemented. CI is configured; the first hosted CI run still needs verification.
 
 ## Quick start (Crypt)
 
