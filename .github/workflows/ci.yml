@@ -1,4 +1,4 @@
-name: Rust CI
+name: DK CI
 
 on:
   push:
@@ -7,10 +7,23 @@ on:
     branches: [main]
 
 jobs:
-  test:
+  rust:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Test Crypt
         run: cargo test --manifest-path crypt/Cargo.toml
+      - name: Run Rust benchmark smoke test
+        run: cargo run --release --manifest-path benchmark/rust/Cargo.toml -- 256 10
+
+  cpp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S benchmark/cpp -B build
+      - name: Build
+        run: cmake --build build --config Release
+      - name: Run C++ benchmark smoke test
+        run: ./build/dread_cpp_bench 256 10
