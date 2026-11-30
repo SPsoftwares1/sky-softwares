@@ -2,8 +2,8 @@
 
 ## Bootstrap
 - [x] Create repository skeleton and initial documentation.
-- [ ] Crypt CLI MVP.
-- [ ] Tests and CI.
+- [x] Crypt CLI MVP scaffold (add/list/complete, JSON persistence, tests authored).
+- [x] Tests authored and CI configured.\n- [ ] Verify hosted CI result.
 - [ ] Durable storage and recovery.
 
 ## Systems modules
