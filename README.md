@@ -1,91 +1,96 @@
-# Death Knight (DK)
+# Death Knight
 
-**Death Knight is a systems-engineering laboratory and portfolio—not a finished agent platform.** Its aim is to turn ambitious ideas into small, testable programs, repeatable experiments, and public engineering evidence.
+<p align="center">
+  <strong>A systems-engineering laboratory for runtimes, native computing, and reproducible experiments.</strong>
+</p>
 
-The repository brings Rust, C++, Zig and a proposed mission DSL into one evolving project. It is organized around a simple rule: **build, measure, verify, then expand.**
+Death Knight (DK) is an evolving polyglot engineering project: a Rust foundation, C++ performance experiments, a Zig bootstrap, a proposed mission language, and a software-first hardware research track. The ambition is broad; the implementation is intentionally staged.
 
-## What exists today
+**The rule: build it, test it, measure it, publish the evidence.** This repository distinguishes working code from scaffolds, designs, and future work.
 
-| Component | State | What it demonstrates |
+## Why this project
+
+DK is a practical place to explore systems problems across language boundaries: reliable state, scheduling, workload measurement, tool execution, and eventually agent-runtime and hardware co-design. Each experiment should produce a small artifact that can be inspected and reproduced—not merely an architectural promise.
+
+## Project status
+
+| Component | Status | Current scope |
 |---|---|---|
-| **Crypt (Rust)** | MVP scaffold | CLI mission ledger, JSON persistence, add/list/complete commands and unit tests |
-| **Grave Scheduler (C++)** | Scaffold | C++20 worker pool with task submission, queue and shutdown; validation still pending |
-| **Rune (Zig)** | Bootstrap | Minimal Zig executable; not yet a useful tool |
-| **DK Language (DKL)** | Spec/example | Proposed language for describing cross-language missions; no parser yet |
-| **Dread Architecture** | Research/spec | Software-first co-design roadmap and DDB-0 declarative simulation configuration |
-| **Computational Organs** | Architecture | Language/tool roles and a planned comparative performance workflow |
-| **Necropolis** | Planned | Permissioned agent runtime and tool/skill interfaces |
-| **Employment Engine** | Planned | Job analysis, skills gaps and portfolio evidence mapping |
+| **Crypt · Rust** | <strong>Implemented MVP</strong> | CLI mission ledger; add, list, complete; JSON persistence; unit tests authored |
+| **Grave Scheduler · C++20** | <strong>Prototype</strong> | Thread-pool scaffold; task queue and shutdown; tests still needed |
+| **Rust / C++ benchmark** | <strong>Early experiment</strong> | Kernel comparison scaffold; methodology and CI validation being developed |
+| **Rune · Zig** | <strong>Bootstrap</strong> | Minimal executable |
+| **DK Language (DKL)** | <strong>Specification</strong> | Mission DSL design and sample; parser not implemented |
+| **Dread Architecture** | <strong>Research roadmap</strong> | DDB software-board concept and simulation-first hardware/software co-design |
+| **Computational Organs** | <strong>Architecture</strong> | Defined toolchain roles; integrations are not yet implemented |
+| **Necropolis** | <strong>Planned</strong> | Permissioned runtime for agent tools, missions and execution |
+| **Employment Engine** | <strong>Planned</strong> | Role analysis, skills-gap mapping, applications and portfolio evidence |
 
-<text>Implementation status is deliberately conservative: documentation and scaffolds are not presented as completed systems.</text>
+## Quick start: Crypt
 
-## Start with Crypt
+Requirements: Rust toolchain and Cargo.
 
-Requires Rust and Cargo.
-
-```sh
+```bash
 cd crypt
 cargo test
-cargo run -- add "Build the next DK milestone"
+cargo run -- add "Build the next milestone"
 cargo run -- list
 cargo run -- complete 1
 ```
 
-Crypt stores its ledger in `missions.json` by default. Set `DK_CRYPT_FILE` to use a different path.
+Crypt writes `missions.json` in the current directory by default. Set `DK_CRYPT_FILE` to change the ledger path.
 
-## Architecture
+## System map
 
 ```mermaid
-flowchart TD
-  C[Crypt: mission ledger] --> M[Mission contracts]
-  M --> N[Necropolis: planned runtime]
-  N --> R[Tool and skill boundaries]
-  R --> E[Execution and telemetry]
-  S[Computational organs] --> N
-  S --> B[Benchmark experiments]
-  B --> D[Dread Architecture]
-  D --> H[Simulation and hardware research]
-  J[Employment Engine] --> M
-  J --> P[Portfolio evidence]
+flowchart LR
+  A[Crypt: mission ledger] --> B[Mission contracts]
+  B --> C[Necropolis runtime - planned]
+  C --> D[Capability / tool boundary]
+  D --> E[Bounded execution + telemetry]
+  F[Computational organs] --> C
+  F --> G[Measured workloads]
+  G --> H[Dread co-design]
+  H --> I[Simulation / hardware research]
+  J[Employment Engine] --> B
+  J --> K[Portfolio evidence]
 ```
 
 ## Engineering focus
 
-- **Rust:** safety-oriented infrastructure, state and runtime foundations.
-- **C++:** performance kernels, worker scheduling, simulation and systems experiments.
-- **Zig:** lightweight native utilities and bootstrap experiments.
-- **Python / numerical tools:** experiment orchestration and analysis where useful.
-- **Verification:** tests, contracts, reproducible inputs and explicit budgets.
+- **Rust:** reliable infrastructure, explicit state, ownership and safe concurrency.
+- **C++:** native performance kernels, scheduler experiments and simulation.
+- **Zig:** small native tooling and language exploration.
+- **Python and numerical tools:** orchestration, analysis and experiment design.
+- **Verification:** tests, explicit contracts, reproducible inputs, resource budgets and review.
 
-The computational-organ design is a set of roles, not a mandatory dependency stack. Performance claims must come from reproducible measurements.
+The computational-organ model is optional and modular. We do not assume one language is universally faster or better; comparative claims require comparable workloads and disclosed measurements.
 
-## Current priority
+## Current Pareto roadmap
 
-1. Validate the existing Rust and C++ scaffolds.
-2. Create an apples-to-apples Rust/C++ benchmark with correctness checks and documented methodology.
-3. Add DDB-0 software board and workload experiments.
-4. Evolve Crypt into explicit mission contracts and DKL validation.
-5. Build agent execution only behind permissions, budgets and observable interfaces.
+The near-term effort is concentrated on the few milestones that unlock the most credibility and capability:
+
+1. **Validate the foundation:** tests and CI for Crypt; build and exercise the C++ scheduler.
+2. **Benchmark rigorously:** identical Rust/C++ workloads, correctness checks, documented build settings and measurements.
+3. **Prototype DDB-0:** a software board model, workload contracts and simulated devices.
+4. **Grow mission tooling:** contracts and DKL parsing/validation before building a large agent runtime.
+5. **Bound agent execution:** permissions, resource limits, observability and explicit approval boundaries.
 
 ## Documentation
 
-- [Architecture](docs/ARCHITECTURE.md)
-- [Roadmap](docs/ROADMAP.md)
-- [Employment Engine](docs/EMPLOYMENT_ENGINE.md)
-- [Pattern Atlas](docs/PATTERN_ATLAS.md)
-- [DK Language specification](dk-lang/DKL_SPEC.md)
-- [Polyglot ABI design](polyglot/ABI.md)
-- [Dread Architecture](docs/DREAD_ARCHITECTURE.md)
-- [Computational Organs](docs/COMPUTATIONAL_ORGANS.md)
-- [C++ performance organ roadmap](docs/CPP_PERFORMANCE_ORGAN_ROADMAP.md)
+- [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Development protocol](agents/DEVELOPMENT_PROTOCOL.md)
+- [Pattern Atlas](docs/PATTERN_ATLAS.md) · [Employment Engine](docs/EMPLOYMENT_ENGINE.md)
+- [DK Language specification](dk-lang/DKL_SPEC.md) · [Polyglot ABI](polyglot/ABI.md)
+- [Dread Architecture](docs/DREAD_ARCHITECTURE.md) · [Computational Organs](docs/COMPUTATIONAL_ORGANS.md) · [C++ performance roadmap](docs/CPP_PERFORMANCE_ORGAN_ROADMAP.md)
 
-## Contributing / project principles
+## Trust and quality principles
 
-- Prefer working, testable increments to claims of capability.
-- Keep experiments reproducible and record limitations.
-- Use least privilege, bounded execution and human review for consequential actions.
-- Treat agent-generated code and output as untrusted until validated.
+- Working code and test evidence take precedence over claims.
+- Experiments should record inputs, toolchain and limitations.
+- Agent-generated output is untrusted until validated.
+- Execution is least-privilege and resource-bounded; device access is disabled by default.
+- Human review remains a gate for consequential actions and hardware workflows.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
