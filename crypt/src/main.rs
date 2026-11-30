@@ -66,7 +66,7 @@ fn main(){
 #[cfg(test)]
 mod tests{
  use super::*;
- fn temp()->PathBuf {env::temp_dir().join(format!("crypt-test-{}-{}.json",std::process::id(),now()))}
+ fn temp()->PathBuf { use std::sync::atomic::{AtomicU64,Ordering}; static NEXT:AtomicU64=AtomicU64::new(0); env::temp_dir().join(format!("crypt-test-{}-{}.json",std::process::id(),NEXT.fetch_add(1,Ordering::Relaxed))) }
  #[test] fn creates_lists_and_completes(){let p=temp();let _=fs::remove_file(&p);
  let a=run(&["add".into(),"test mission".into()],&p).unwrap();assert!(a.contains("#1"));
  assert!(run(&["list".into()],&p).unwrap().contains("test mission"));
