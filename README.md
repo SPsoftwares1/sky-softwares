@@ -10,6 +10,7 @@
 - **Necropolis:** planned runtime for agents, skills, tool boundaries and execution.
 - **DK Language (DKL):** proposed DSL for polyglot mission plans.
 - **Dread Architecture:** software/hardware co-design research, beginning with DDB-0 software simulation and resource-bounded experiments.
+- **Computational Organs:** heterogeneous toolchain profiles; C++ performance organ, Rust safety/infrastructure, Python orchestration, and optional numerical, symbolic, GPU, data and formal tools.
 - **Employment Engine:** workflows for researching roles, tracking applications and connecting requirements to portfolio evidence.
 
 ## Current status
@@ -27,7 +28,7 @@ cargo run -- add "First mission"
 cargo run -- list
 ```
 
-See [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [employment engine](docs/EMPLOYMENT_ENGINE.md), [pattern atlas](docs/PATTERN_ATLAS.md), [DKL specification](dk-lang/DKL_SPEC.md), [polyglot ABI design](polyglot/ABI.md), and [Dread Architecture](docs/DREAD_ARCHITECTURE.md). The DDB-0 config is [here](dread/boards/dread-board.toml).
+See [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [employment engine](docs/EMPLOYMENT_ENGINE.md), [pattern atlas](docs/PATTERN_ATLAS.md), [DKL specification](dk-lang/DKL_SPEC.md), [polyglot ABI design](polyglot/ABI.md), [Dread Architecture](docs/DREAD_ARCHITECTURE.md), and [Computational Organs](docs/COMPUTATIONAL_ORGANS.md). See the [C++ performance organ roadmap](docs/CPP_PERFORMANCE_ORGAN_ROADMAP.md). The DDB-0 config is [here](dread/boards/dread-board.toml).
 
 ## Principles
 
