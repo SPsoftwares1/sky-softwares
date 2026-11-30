@@ -1,0 +1,37 @@
+# Death Knight
+
+**Death Knight (DK)** is a modular systems-engineering and agent-workflow project. It is designed to become a practical runtime and toolkit for mission tracking, automation, systems experiments, and an evidence-driven engineering portfolio.
+
+## Modules
+
+- **Crypt (Rust):** mission/task CLI and durable local state.
+- **Grave Scheduler (C++):** planned worker scheduling, concurrency and backpressure experiments.
+- **Rune (Zig):** planned low-level utilities and memory-conscious tools.
+- **Necropolis:** planned modular runtime for agents, skills, tool boundaries and execution.
+- **Employment Engine:** workflows for researching roles, tracking applications and connecting requirements to portfolio evidence.
+
+## Current status
+
+The repository is in its initial bootstrap phase. **Crypt** is the first implementation target.
+
+## Quick start (Crypt)
+
+```sh
+cd crypt
+cargo test
+cargo run -- add "First mission"
+cargo run -- list
+```
+
+See [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), and [employment engine](docs/EMPLOYMENT_ENGINE.md).
+
+## Principles
+
+- Prefer working software and verifiable tests over aspirational claims.
+- Keep modules small, composable and documented.
+- Track technical decisions and measured performance.
+- Use automation with explicit permissions, bounded execution and observable results.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
