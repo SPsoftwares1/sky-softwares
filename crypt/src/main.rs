@@ -49,8 +49,9 @@ fn run(args: &[String], path: &PathBuf) -> Result<String,String> {
             let m=ms.iter_mut().find(|m|m.id==id).ok_or_else(||format!("Mission #{id} not found"))?;
             if m.status=="completed" {return Ok(format!("Mission #{id} is already complete."));}
             m.status="completed".into(); m.completed_at=Some(now());
+            let title=m.title.clone();
             save(path,&ms).map_err(|e|e.to_string())?;
-            Ok(format!("Completed mission #{id}: {}",m.title))
+            Ok(format!("Completed mission #{id}: {title}"))
         },
         Some("help")|None=>{usage();Ok(String::new())},
         Some("add")=>Err("Provide a mission title.".into()),
@@ -65,7 +66,7 @@ fn main(){
 #[cfg(test)]
 mod tests{
  use super::*;
- fn temp()->PathBuf {env::temp_dir().join(format!("crypt-test-{}.json",now()))}
+ fn temp()->PathBuf {env::temp_dir().join(format!("crypt-test-{}-{}.json",std::process::id(),now()))}
  #[test] fn creates_lists_and_completes(){let p=temp();let _=fs::remove_file(&p);
  let a=run(&["add".into(),"test mission".into()],&p).unwrap();assert!(a.contains("#1"));
  assert!(run(&["list".into()],&p).unwrap().contains("test mission"));
