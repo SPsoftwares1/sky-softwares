@@ -1,0 +1,22 @@
+# DDB-0 software-board experiment configuration.
+# This file is declarative; no hardware is driven by it.
+
+schema_version = 1
+board = "DDB-0"
+mode = "simulation"
+
+[resources]
+max_parallel_lords = 4
+memory_budget_mb = 256
+compute_budget_seconds = 120
+allow_device_io = false
+
+[verification]
+require_tests = true
+require_reproducible_inputs = true
+require_human_review_before_rtl = true
+
+[workload]
+name = "fixed-point-vector-baseline"
+precision = "q16_16"
+dimensions = [2, 4, 8, 16]
