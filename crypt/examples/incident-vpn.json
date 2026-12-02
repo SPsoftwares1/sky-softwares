@@ -1,0 +1,6 @@
+{
+  "id": "INC-1001",
+  "summary": "VPN client reports repeated connection timeouts for user alice@example.com",
+  "logs": "gateway timeout from 192.168.1.20",
+  "requested_action": "vpn_diagnostic"
+}
