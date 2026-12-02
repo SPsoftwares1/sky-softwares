@@ -283,6 +283,30 @@ mod tests {
     }
 
     #[test]
+    fn read_only_tools_detect_timeout_and_return_vpn_knowledge() {
+        let results = execute_read_only_tools("VPN connection issue", "gateway timeout");
+        assert_eq!(results.len(), 2);
+        assert_eq!(results[0].tool, "log_pattern_scan");
+        assert!(results[0].result.contains("Timeout signature"));
+        assert_eq!(results[1].tool, "kb_search");
+        assert!(results[1].result.contains("KB-DK-001"));
+        assert!(results.iter().all(|result| result.capability.starts_with("read_only")));
+    }
+
+    #[test]
+    fn unknown_incident_never_runs_a_mutating_tool() {
+        let report = solve(Incident {
+            id: "INC-3".into(),
+            summary: "Please remove the employee account".into(),
+            logs: String::new(),
+            requested_action: "delete_account".into(),
+        });
+        assert_eq!(report.decision, Decision::EscalateToHuman);
+        assert!(report.mutating_action);
+        assert!(report.tool_results.iter().all(|result| result.capability.starts_with("read_only")));
+    }
+
+    #[test]
     fn redacts_email_ipv4_and_phone_like_tokens() {
         let redacted = redact_text("user@example.com from 192.168.1.10 called 555-123-4567");
         assert!(!redacted.contains("user@example.com"));
