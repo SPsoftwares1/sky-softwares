@@ -1,0 +1,4 @@
+{
+  "expected_intent": "vpn",
+  "response": "The VPN connection is timing out at the gateway. The logs show a timeout rather than an authentication rejection.\nNext step: collect client route and DNS diagnostics, then escalate with the timestamp and gateway identifier if the failure repeats."
+}
