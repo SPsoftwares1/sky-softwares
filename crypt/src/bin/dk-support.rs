@@ -20,6 +20,13 @@ enum Decision {
 }
 
 #[derive(Debug, Serialize)]
+struct ToolResult {
+    tool: String,
+    capability: &'static str,
+    result: String,
+}
+
+#[derive(Debug, Serialize)]
 struct SolveReport {
     incident_id: String,
     decision: Decision,
@@ -28,6 +35,7 @@ struct SolveReport {
     mutating_action: bool,
     redacted_summary: String,
     redacted_logs: String,
+    tool_results: Vec<ToolResult>,
     rationale: String,
 }
 
@@ -88,9 +96,54 @@ fn contains_pii(input: &str) -> bool {
     redact_text(input).contains("[REDACTED]")
 }
 
+fn execute_read_only_tools(summary: &str, logs: &str) -> Vec<ToolResult> {
+    let corpus = format!("{summary} {logs}").to_ascii_lowercase();
+    let mut findings = Vec::new();
+
+    for (pattern, finding) in [
+        ("timeout", "Timeout signature detected; inspect network path, DNS, and gateway latency."),
+        ("connection refused", "Connection refused signature detected; verify listener health and firewall policy."),
+        ("permission denied", "Permission failure detected; verify assigned role and resource ACL."),
+        ("authentication failed", "Authentication failure detected; inspect identity-provider sign-in logs."),
+        ("out of memory", "Memory exhaustion signature detected; inspect process and host memory telemetry."),
+    ] {
+        if corpus.contains(pattern) {
+            findings.push(finding);
+        }
+    }
+
+    let log_result = if findings.is_empty() {
+        "No supported error signature found in supplied text.".to_string()
+    } else {
+        findings.join(" ")
+    };
+
+    let kb_result = if corpus.contains("vpn") || corpus.contains("timeout") {
+        "KB-DK-001: For VPN timeouts, capture client timestamp, gateway, DNS resolution, route, and connection result. Do not change identity or network policy during triage.".to_string()
+    } else if corpus.contains("password") || corpus.contains("sign in") || corpus.contains("authentication") {
+        "KB-DK-002: For sign-in failures, correlate the timestamp with identity-provider sign-in logs. Never request or store a user's password.".to_string()
+    } else {
+        "No matching local knowledge article; escalate with sanitized symptoms and timestamps.".to_string()
+    };
+
+    vec![
+        ToolResult {
+            tool: "log_pattern_scan".to_string(),
+            capability: "read_only_local_text",
+            result: log_result,
+        },
+        ToolResult {
+            tool: "kb_search".to_string(),
+            capability: "read_only_embedded_knowledge",
+            result: kb_result,
+        },
+    ]
+}
+
 fn solve(incident: Incident) -> SolveReport {
     let requested = incident.requested_action.trim().to_ascii_lowercase();
     let summary = incident.summary.trim().to_ascii_lowercase();
+    let tool_results = execute_read_only_tools(&incident.summary, &incident.logs);
 
     let (action, confidence, mutating) = match requested.as_str() {
         "vpn_diagnostic" => ("run_vpn_diagnostic", 0.96, false),
@@ -118,6 +171,7 @@ fn solve(incident: Incident) -> SolveReport {
         mutating_action: mutating,
         redacted_summary: redact_text(&incident.summary),
         redacted_logs: redact_text(&incident.logs),
+        tool_results,
         rationale,
     }
 }
