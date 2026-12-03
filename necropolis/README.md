@@ -36,3 +36,16 @@ The status command reports AMD compute device node presence, NVIDIA driver prese
 ## Safety boundary
 
 The initial control plane only performs inference requests and writes its own task ledger under `.dk/tasks.json` (or `DK_HOME`). It does not execute model-generated shell commands, modify repositories, or push commits. Those capabilities require separate, explicit capability grants and an isolated execution worker.
+
+
+## Graveglass and Echo Protocol
+
+Graveglass is an append-only JSONL event ledger. Each event commits to its sequence, timestamp, kind, payload, and predecessor hash using SHA-256. Appending verifies the existing chain first; modified, reordered, malformed, or truncated records fail verification. This is tamper-evident, not an authenticated signature or protection against an attacker who can rewrite the entire ledger.
+
+Echo Protocol records inference provenance (backend, model, SHA-256 of prompt, SHA-256 of response) without storing prompt or response text. Task creation is also recorded. The ledger lives at `.dk/graveglass.jsonl` or `$DK_HOME/graveglass.jsonl`.
+
+```bash
+dk ledger verify
+dk ledger tail 20
+dk ledger record build.completed '{"commit":"abc123"}'
+```
