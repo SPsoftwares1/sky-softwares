@@ -1,0 +1,10 @@
+[package]
+name = "metal-catalyst"
+version = "0.1.0"
+edition = "2021"
+description = "Measured optimization strategy selection for the Death Knight platform"
+license = "MIT"
+
+[lib]
+name = "metal_catalyst"
+path = "src/lib.rs"
