@@ -319,6 +319,8 @@ fn print_help() {
          DK_OLLAMA_URL       Ollama URL (default http://127.0.0.1:11434)\n\
          DK_OPENAI_BASE_URL  OpenAI-compatible /v1 URL (default http://127.0.0.1:8080/v1)\n\
          DK_OPENAI_API_KEY   Optional bearer token for compatible servers\n\
+         DK_ALLOW_REMOTE     Set to 1 to permit DeepSeek cloud inference\n\\
+         DK_DEEPSEEK_API_KEY DeepSeek API key (requires DK_ALLOW_REMOTE=1)\n\\
          DK_HOME             State directory (default .dk)"
     );
 }
