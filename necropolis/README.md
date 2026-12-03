@@ -1,6 +1,6 @@
 # Necropolis
 
-Necropolis is the Rust control plane for Death Knight's local-first AI runtime. It detects a local Ollama server first, then an OpenAI-compatible local inference server (including llama.cpp server deployments). It never silently falls back to a hosted provider.
+Necropolis is the Rust control plane for Death Knight's local-first AI runtime. It detects a local Ollama server first, then an OpenAI-compatible local inference server (including llama.cpp server deployments). Plaguegate adds an opt-in DeepSeek cloud provider after local discovery. Hosted inference is never used unless explicitly enabled.
 
 ## Build and test
 
@@ -28,6 +28,20 @@ cargo run --manifest-path necropolis/Cargo.toml -- task list
 3. Optional bearer token: `DK_OPENAI_API_KEY`.
 
 Ollama is checked first. The compatible endpoint is checked second. Both are local by default. Set an explicit endpoint to use a LAN-hosted inference server. No model is downloaded automatically.
+
+
+### Plaguegate: explicit DeepSeek federation
+
+DeepSeek is considered only after local inference discovery fails, and only when both environment variables are set:
+
+```bash
+export DK_ALLOW_REMOTE=1
+export DK_DEEPSEEK_API_KEY='your-deepseek-api-key'
+cargo run --manifest-path necropolis/Cargo.toml -- models
+cargo run --manifest-path necropolis/Cargo.toml -- chat deepseek-flash "Explain this Rust compiler error"
+```
+
+Plaguegate uses DeepSeek's OpenAI-compatible API at `https://api.deepseek.com`; `deepseek-flash` is the current Flash model identifier. The API key alone does not enable remote access: `DK_ALLOW_REMOTE=1` is also required. Local Ollama and compatible servers always take priority. The status command identifies the active data boundary, and Echo Protocol records whether inference was local or remote without recording prompt/response text. DeepSeek requests transmit prompt content to DeepSeek; do not send secrets or proprietary source unless authorized. The gateway does not silently retry a failed local request against the cloud.
 
 ## Hardware detection
 
