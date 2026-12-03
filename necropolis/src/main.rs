@@ -13,6 +13,7 @@ use std::{
 enum Backend {
     Ollama,
     OpenAiCompatible,
+    DeepSeek,
 }
 
 impl Backend {
@@ -20,6 +21,7 @@ impl Backend {
         match self {
             Self::Ollama => "Ollama",
             Self::OpenAiCompatible => "OpenAI-compatible local server",
+            Self::DeepSeek => "DeepSeek cloud API",
         }
     }
 }
@@ -121,13 +123,26 @@ impl Inference {
                 client,
             });
         }
+
+        let api_key = env::var("DK_DEEPSEEK_API_KEY").ok();
+        if remote_access_enabled(env::var("DK_ALLOW_REMOTE").ok().as_deref(), api_key.as_deref()) {
+            let base_url = "https://api.deepseek.com".to_owned();
+            if client
+                .get(format!("{base_url}/models"))
+                .bearer_auth(api_key.as_deref().unwrap_or_default())
+                .send()
+                .is_ok_and(|response| response.status().is_success())
+            {
+                return Some(Self { backend: Backend::DeepSeek, base_url, client });
+            }
+        }
         None
     }
 
     fn models(&self) -> Result<Vec<String>, String> {
         let url = match self.backend {
             Backend::Ollama => format!("{}/api/tags", self.base_url),
-            Backend::OpenAiCompatible => format!("{}/models", self.base_url),
+            Backend::OpenAiCompatible | Backend::DeepSeek => format!("{}/models", self.base_url),
         };
         let response = self.client.get(url).send().map_err(|e| e.to_string())?;
         if !response.status().is_success() {
@@ -138,7 +153,7 @@ impl Inference {
                 .json::<OllamaTags>()
                 .map(|body| body.models.into_iter().map(|model| model.name).collect())
                 .map_err(|e| e.to_string()),
-            Backend::OpenAiCompatible => response
+            Backend::OpenAiCompatible | Backend::DeepSeek => response
                 .json::<OpenAiModels>()
                 .map(|body| body.data.into_iter().map(|model| model.id).collect())
                 .map_err(|e| e.to_string()),
@@ -166,7 +181,7 @@ impl Inference {
                     .map(|body| body.response)
                     .map_err(|e| e.to_string())
             }
-            Backend::OpenAiCompatible => {
+            Backend::OpenAiCompatible | Backend::DeepSeek => {
                 let mut request = self
                     .client
                     .post(format!("{}/chat/completions", self.base_url))
@@ -178,7 +193,12 @@ impl Inference {
                         }],
                         stream: false,
                     });
-                if let Ok(token) = env::var("DK_OPENAI_API_KEY") {
+                let token_name = if self.backend == Backend::DeepSeek {
+                    "DK_DEEPSEEK_API_KEY"
+                } else {
+                    "DK_OPENAI_API_KEY"
+                };
+                if let Ok(token) = env::var(token_name) {
                     request = request.bearer_auth(token);
                 }
                 let response = request.send().map_err(|e| e.to_string())?;
@@ -201,6 +221,10 @@ struct Task {
     id: u64,
     title: String,
     created_at: u64,
+}
+
+fn remote_access_enabled(allow_remote: Option<&str>, api_key: Option<&str>) -> bool {
+    allow_remote == Some("1") && api_key.is_some_and(|key| !key.trim().is_empty())
 }
 
 fn now() -> u64 {
@@ -293,6 +317,7 @@ fn run(args: &[String]) -> Result<(), String> {
             match Inference::detect() {
                 Some(inference) => {
                     println!("Inference: detected ({})", inference.backend.label());
+                    println!("Data boundary: {}", if inference.backend == Backend::DeepSeek { "REMOTE — request content is sent to DeepSeek" } else { "LOCAL — request content stays on the configured local endpoint" });
                     println!("Endpoint: {}", inference.base_url);
                     match inference.models() {
                         Ok(models) => println!("Models: {}", models.len()),
@@ -301,7 +326,7 @@ fn run(args: &[String]) -> Result<(), String> {
                 }
                 None => {
                     println!("Inference: unavailable");
-                    println!("Checked Ollama and OpenAI-compatible local endpoints");
+                    println!("Checked local endpoints; DeepSeek requires DK_ALLOW_REMOTE=1 and DK_DEEPSEEK_API_KEY");
                 }
             }
             Ok(())
@@ -327,6 +352,7 @@ fn run(args: &[String]) -> Result<(), String> {
                 "inference.completed",
                 serde_json::json!({
                     "backend": inference.backend.label(),
+                    "data_boundary": if inference.backend == Backend::DeepSeek { "remote" } else { "local" },
                     "model": args[1],
                     "prompt_sha256": prompt_hash,
                     "response_sha256": response_hash
@@ -429,5 +455,15 @@ mod tests {
     fn backend_labels_are_stable() {
         assert_eq!(Backend::Ollama.label(), "Ollama");
         assert_eq!(Backend::OpenAiCompatible.label(), "OpenAI-compatible local server");
+        assert_eq!(Backend::DeepSeek.label(), "DeepSeek cloud API");
+    }
+
+    #[test]
+    fn remote_inference_requires_explicit_opt_in_and_a_nonempty_key() {
+        assert!(!remote_access_enabled(None, Some("secret")));
+        assert!(!remote_access_enabled(Some("0"), Some("secret")));
+        assert!(!remote_access_enabled(Some("1"), None));
+        assert!(!remote_access_enabled(Some("1"), Some("  ")));
+        assert!(remote_access_enabled(Some("1"), Some("secret")));
     }
 }
