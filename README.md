@@ -20,10 +20,10 @@ DK is a practical place to explore systems problems across language boundaries: 
 | **Grave Scheduler · C++20** | <strong>Prototype</strong> | Thread-pool scaffold; task queue and shutdown; tests still needed |
 | **Rust / C++ benchmark** | <strong>Early experiment</strong> | Kernel comparison scaffold; methodology and CI validation being developed |
 | **Rune · Zig** | <strong>Bootstrap</strong> | Minimal executable |
-| **DK Language (DKL)** | <strong>Specification</strong> | Mission DSL design and sample; parser not implemented |
+| **DK Language (DKL)** | <strong>Parser prototype</strong> | Rust lexer, AST, parser, validation, CLI and Necropolis campaign example; tests authored, execution not yet verified |
 | **Dread Architecture** | <strong>Research roadmap</strong> | DDB software-board concept and simulation-first hardware/software co-design |
 | **Computational Organs** | <strong>Architecture</strong> | Defined toolchain roles; integrations are not yet implemented |
-| **Necropolis** | <strong>Planned</strong> | Permissioned runtime for agent tools, missions and execution |
+| **Necropolis** | <strong>Foundation in progress</strong> | DKL campaign ingestion exists; dispatch, capability policy and bounded execution remain unimplemented |
 | **Employment Engine** | <strong>Planned</strong> | Role analysis, skills-gap mapping, applications and portfolio evidence |
 
 ## Quick start: Crypt
@@ -45,7 +45,7 @@ Crypt writes `missions.json` in the current directory by default. Set `DK_CRYPT_
 ```mermaid
 flowchart LR
   A[Crypt: mission ledger] --> B[Mission contracts]
-  B --> C[Necropolis runtime - planned]
+  B --> C[Necropolis: DKL plan ingestion]
   C --> D[Capability / tool boundary]
   D --> E[Bounded execution + telemetry]
   F[Computational organs] --> C
@@ -73,7 +73,7 @@ The near-term effort is concentrated on the few milestones that unlock the most 
 1. **Validate the foundation:** tests and CI for Crypt; build and exercise the C++ scheduler.
 2. **Benchmark rigorously:** identical Rust/C++ workloads, correctness checks, documented build settings and measurements.
 3. **Prototype DDB-0:** a software board model, workload contracts and simulated devices.
-4. **Grow mission tooling:** contracts and DKL parsing/validation before building a large agent runtime.
+4. **Grow mission tooling:** DKL parsing/validation prototype exists; add contract serialization and plan inspection before runtime dispatch.
 5. **Bound agent execution:** permissions, resource limits, observability and explicit approval boundaries.
 
 ## Documentation

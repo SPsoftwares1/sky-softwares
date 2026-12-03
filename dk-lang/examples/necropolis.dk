@@ -1,0 +1,26 @@
+// Necropolis bootstrap campaign: declarative plan only; parsing never executes tasks.
+campaign "Necropolis bootstrap" {
+    mission "DKL parser and validator" {
+        engine rust
+        priority 1
+        requires "dkl"
+    }
+
+    mission "Necropolis policy boundary" {
+        engine rust
+        priority 1
+        requires "capability-policy"
+    }
+
+    mission "Grave Scheduler bounded worker pool" {
+        engine cpp
+        priority 2
+        requires "grave-scheduler"
+    }
+
+    mission "Rune binary format adapter" {
+        engine zig
+        priority 3
+        requires "rune"
+    }
+}

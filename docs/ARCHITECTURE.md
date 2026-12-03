@@ -2,12 +2,16 @@
 
 Death Knight is organized around small, independently testable modules.
 
-## Planned components
+## Implemented foundations
 
-- **Crypt:** task/missions, local persistence, CLI, status and history.
-- **Grave Scheduler:** C++ scheduling primitives, worker pool, queue controls, benchmarks.
+- **Crypt:** Rust task/missions CLI, local persistence, status and history; DK-SUPPORTCRYPT incident triage capabilities.
+- **DK Language:** Rust DKL v0.1 lexer, parser, AST, validation and CLI under `dk-lang/`; accepts declarative campaign plans and does not execute them.
+
+## In progress or planned
+
+- **Grave Scheduler:** C++20 bounded worker pool, queue controls, cancellation and benchmarks.
 - **Rune:** Zig utilities and parsing/memory experiments.
-- **Necropolis:** runtime integration, mission contracts, tool adapters, agent execution and telemetry.
+- **Necropolis:** runtime integration, DKL plan ingestion, capability policy, tool adapters, bounded agent execution and telemetry. The current DKL parser is only the input/validation layer.
 - **Employment Engine:** role discovery, requirement mapping, project evidence and application tracking.
 
 ## Design constraints
@@ -16,6 +20,7 @@ Death Knight is organized around small, independently testable modules.
 2. Explicit module boundaries.
 3. Tests for behavior and failure cases.
 4. Automation must be auditable and constrained.
-5. Avoid claiming performance without reproducible benchmarks.
+5. Parsing is not authorization; dispatch requires an independent policy gate.
+6. Avoid claiming performance without reproducible benchmarks.
 
-The initial implementation will be deliberately small; architecture evolves with working code.
+Architecture evolves with working code. Components marked planned or in progress must not be represented as implemented.
