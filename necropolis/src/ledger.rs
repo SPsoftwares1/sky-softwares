@@ -166,7 +166,7 @@ mod tests {
         append(&path, "event", serde_json::json!({"id": 1})).unwrap();
         let mut entries = read_entries(&path).unwrap();
         entries[0].kind = "rewritten.event".into();
-        fs::write(&path, format!("{}\\n", serde_json::to_string(&entries[0]).unwrap())).unwrap();
+        fs::write(&path, format!("{}\n", serde_json::to_string(&entries[0]).unwrap())).unwrap();
         assert_eq!(tail(&path, 10).unwrap_err().kind(), io::ErrorKind::InvalidData);
         fs::remove_file(path).unwrap();
     }
