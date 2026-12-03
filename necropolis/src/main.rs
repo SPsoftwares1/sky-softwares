@@ -1,4 +1,5 @@
 mod ledger;
+mod omen;
 
 use reqwest::blocking::Client;
 use serde::{Deserialize, Serialize};
@@ -381,6 +382,30 @@ fn run(args: &[String]) -> Result<(), String> {
             println!("{response}");
             Ok(())
         }
+        Some("omen") if args.get(1).map(String::as_str) == Some("rank") && args.len() == 3 => {
+            let ranked = omen::rank_file(Path::new(&args[2]))?;
+            let summary: Vec<_> = ranked.iter().enumerate().map(|(index, candidate)| {
+                serde_json::json!({
+                    "rank": index + 1,
+                    "name": candidate.name,
+                    "compile_passed": candidate.compile_passed,
+                    "tests_passed": candidate.tests_passed,
+                    "latency_ms": candidate.latency_ms,
+                    "cost_microusd": candidate.cost_microusd
+                })
+            }).collect();
+            ledger::append(
+                &ledger_path(),
+                "omen.ranking.completed",
+                serde_json::json!({"candidate_count": summary.len(), "ranking": summary}),
+            ).map_err(|error| format!("Omen ranking completed but provenance recording failed: {error}"))?;
+            for (index, candidate) in ranked.iter().enumerate() {
+                let outcome = if candidate.compile_passed && candidate.tests_passed { "PASS" } else { "FAIL" };
+                println!("#{:02} [{}] {} — {} ms, {} micro-USD", index + 1, outcome, candidate.name, candidate.latency_ms, candidate.cost_microusd);
+            }
+            Ok(())
+        }
+        Some("omen") => Err("usage: dk omen rank <metrics.json>".into()),
         Some("ledger") if args.get(1).map(String::as_str) == Some("verify") => {
             let result = ledger::verify(&ledger_path())
                 .map_err(|error| format!("Graveglass verification failed: {error}"))?;
