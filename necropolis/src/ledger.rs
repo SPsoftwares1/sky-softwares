@@ -108,6 +108,7 @@ pub fn append(path: &Path, kind: &str, payload: Value) -> io::Result<Entry> {
 }
 
 pub fn tail(path: &Path, count: usize) -> io::Result<Vec<Entry>> {
+    verify(path)?;
     let entries = read_entries(path)?;
     Ok(entries.into_iter().rev().take(count).collect::<Vec<_>>().into_iter().rev().collect())
 }
@@ -155,6 +156,18 @@ mod tests {
         entries[0].sequence = 9;
         fs::write(&path, format!("{}\n", serde_json::to_string(&entries[0]).unwrap())).unwrap();
         assert_eq!(verify(&path).unwrap_err().kind(), io::ErrorKind::InvalidData);
+        fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn tail_refuses_to_display_tampered_history() {
+        let path = test_path("tail-tamper");
+        let _ = fs::remove_file(&path);
+        append(&path, "event", serde_json::json!({"id": 1})).unwrap();
+        let mut entries = read_entries(&path).unwrap();
+        entries[0].kind = "rewritten.event".into();
+        fs::write(&path, format!("{}\\n", serde_json::to_string(&entries[0]).unwrap())).unwrap();
+        assert_eq!(tail(&path, 10).unwrap_err().kind(), io::ErrorKind::InvalidData);
         fs::remove_file(path).unwrap();
     }
 
