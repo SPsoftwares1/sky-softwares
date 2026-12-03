@@ -41,5 +41,10 @@ jobs:
         run: cargo test --manifest-path necropolis/Cargo.toml
       - name: Lint
         run: cargo clippy --manifest-path necropolis/Cargo.toml --all-targets -- -D warnings
+      - name: C++20 Omen engine tests
+        run: |
+          cmake -S necropolis/omen -B build/omen -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/omen --parallel
+          ctest --test-dir build/omen --output-on-failure
       - name: CLI smoke test
         run: cargo run --manifest-path necropolis/Cargo.toml -- status
