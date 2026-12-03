@@ -6,6 +6,7 @@ Death Knight is organized around small, independently testable modules.
 
 - **Crypt:** Rust task/missions CLI, local persistence, status and history; DK-SUPPORTCRYPT incident triage capabilities.
 - **DK Language:** Rust DKL v0.1 lexer, parser, AST, validation and CLI under `dk-lang/`; accepts declarative campaign plans and does not execute them.
+- **Metal Catalyst Engine:** measured Rust strategy selector under `metal-catalyst/`; gates on verified correctness, regression-free results, selectivity and positive amortized savings. It assesses supplied trials and does not execute candidate code.
 
 ## In progress or planned
 
