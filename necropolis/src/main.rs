@@ -104,11 +104,14 @@ impl Inference {
             .build()
             .ok()?;
 
+        let force_deepseek = env::var("DK_PROVIDER")
+            .is_ok_and(|provider| provider.eq_ignore_ascii_case("deepseek"));
+
         let ollama_url = env::var("DK_OLLAMA_URL")
             .unwrap_or_else(|_| "http://127.0.0.1:11434".to_owned())
             .trim_end_matches('/')
             .to_owned();
-        if probe_client.get(format!("{ollama_url}/api/tags")).send().is_ok() {
+        if !force_deepseek && probe_client.get(format!("{ollama_url}/api/tags")).send().is_ok() {
             return Some(Self {
                 backend: Backend::Ollama,
                 base_url: ollama_url,
@@ -120,7 +123,7 @@ impl Inference {
             .unwrap_or_else(|_| "http://127.0.0.1:8080/v1".to_owned())
             .trim_end_matches('/')
             .to_owned();
-        if probe_client.get(format!("{openai_url}/models")).send().is_ok() {
+        if !force_deepseek && probe_client.get(format!("{openai_url}/models")).send().is_ok() {
             return Some(Self {
                 backend: Backend::OpenAiCompatible,
                 base_url: openai_url,
