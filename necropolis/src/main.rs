@@ -1,0 +1,376 @@
+use reqwest::blocking::Client;
+use serde::{Deserialize, Serialize};
+use std::{
+    env, fs,
+    io::{self, Write},
+    path::{Path, PathBuf},
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Backend {
+    Ollama,
+    OpenAiCompatible,
+}
+
+impl Backend {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Ollama => "Ollama",
+            Self::OpenAiCompatible => "OpenAI-compatible local server",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+struct Inference {
+    backend: Backend,
+    base_url: String,
+    client: Client,
+}
+
+#[derive(Debug, Deserialize)]
+struct OllamaTags {
+    models: Vec<OllamaModel>,
+}
+
+#[derive(Debug, Deserialize)]
+struct OllamaModel {
+    name: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct OpenAiModels {
+    data: Vec<OpenAiModel>,
+}
+
+#[derive(Debug, Deserialize)]
+struct OpenAiModel {
+    id: String,
+}
+
+#[derive(Debug, Serialize)]
+struct OllamaGenerate<'a> {
+    model: &'a str,
+    prompt: &'a str,
+    stream: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct OllamaResponse {
+    response: String,
+}
+
+#[derive(Debug, Serialize)]
+struct ChatRequest<'a> {
+    model: &'a str,
+    messages: [ChatMessage<'a>; 1],
+    stream: bool,
+}
+
+#[derive(Debug, Serialize)]
+struct ChatMessage<'a> {
+    role: &'static str,
+    content: &'a str,
+}
+
+#[derive(Debug, Deserialize)]
+struct ChatResponse {
+    choices: Vec<ChatChoice>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ChatChoice {
+    message: ChatMessageOwned,
+}
+
+#[derive(Debug, Deserialize)]
+struct ChatMessageOwned {
+    content: String,
+}
+
+impl Inference {
+    fn detect() -> Option<Self> {
+        let client = Client::builder()
+            .timeout(Duration::from_secs(2))
+            .build()
+            .ok()?;
+
+        let ollama_url = env::var("DK_OLLAMA_URL")
+            .unwrap_or_else(|_| "http://127.0.0.1:11434".to_owned())
+            .trim_end_matches('/')
+            .to_owned();
+        if client.get(format!("{ollama_url}/api/tags")).send().is_ok() {
+            return Some(Self {
+                backend: Backend::Ollama,
+                base_url: ollama_url,
+                client,
+            });
+        }
+
+        let openai_url = env::var("DK_OPENAI_BASE_URL")
+            .unwrap_or_else(|_| "http://127.0.0.1:8080/v1".to_owned())
+            .trim_end_matches('/')
+            .to_owned();
+        if client.get(format!("{openai_url}/models")).send().is_ok() {
+            return Some(Self {
+                backend: Backend::OpenAiCompatible,
+                base_url: openai_url,
+                client,
+            });
+        }
+        None
+    }
+
+    fn models(&self) -> Result<Vec<String>, String> {
+        let url = match self.backend {
+            Backend::Ollama => format!("{}/api/tags", self.base_url),
+            Backend::OpenAiCompatible => format!("{}/models", self.base_url),
+        };
+        let response = self.client.get(url).send().map_err(|e| e.to_string())?;
+        if !response.status().is_success() {
+            return Err(format!("model listing returned HTTP {}", response.status()));
+        }
+        match self.backend {
+            Backend::Ollama => response
+                .json::<OllamaTags>()
+                .map(|body| body.models.into_iter().map(|model| model.name).collect())
+                .map_err(|e| e.to_string()),
+            Backend::OpenAiCompatible => response
+                .json::<OpenAiModels>()
+                .map(|body| body.data.into_iter().map(|model| model.id).collect())
+                .map_err(|e| e.to_string()),
+        }
+    }
+
+    fn chat(&self, model: &str, prompt: &str) -> Result<String, String> {
+        match self.backend {
+            Backend::Ollama => {
+                let response = self
+                    .client
+                    .post(format!("{}/api/generate", self.base_url))
+                    .json(&OllamaGenerate {
+                        model,
+                        prompt,
+                        stream: false,
+                    })
+                    .send()
+                    .map_err(|e| e.to_string())?;
+                if !response.status().is_success() {
+                    return Err(format!("inference returned HTTP {}", response.status()));
+                }
+                response
+                    .json::<OllamaResponse>()
+                    .map(|body| body.response)
+                    .map_err(|e| e.to_string())
+            }
+            Backend::OpenAiCompatible => {
+                let mut request = self
+                    .client
+                    .post(format!("{}/chat/completions", self.base_url))
+                    .json(&ChatRequest {
+                        model,
+                        messages: [ChatMessage {
+                            role: "user",
+                            content: prompt,
+                        }],
+                        stream: false,
+                    });
+                if let Ok(token) = env::var("DK_OPENAI_API_KEY") {
+                    request = request.bearer_auth(token);
+                }
+                let response = request.send().map_err(|e| e.to_string())?;
+                if !response.status().is_success() {
+                    return Err(format!("inference returned HTTP {}", response.status()));
+                }
+                let body = response.json::<ChatResponse>().map_err(|e| e.to_string())?;
+                body.choices
+                    .into_iter()
+                    .next()
+                    .map(|choice| choice.message.content)
+                    .ok_or_else(|| "inference returned no choices".to_owned())
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Task {
+    id: u64,
+    title: String,
+    created_at: u64,
+}
+
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+}
+
+fn task_path() -> PathBuf {
+    env::var_os("DK_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(".dk"))
+        .join("tasks.json")
+}
+
+fn load_tasks(path: &Path) -> io::Result<Vec<Task>> {
+    if !path.exists() {
+        return Ok(Vec::new());
+    }
+    let contents = fs::read_to_string(path)?;
+    serde_json::from_str(&contents)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+}
+
+fn save_tasks(path: &Path, tasks: &[Task]) -> io::Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let data = serde_json::to_vec_pretty(tasks).map_err(io::Error::other)?;
+    let temporary = path.with_extension("json.tmp");
+    let mut file = fs::File::create(&temporary)?;
+    file.write_all(&data)?;
+    file.sync_all()?;
+    fs::rename(temporary, path)
+}
+
+fn gpu_summary() -> String {
+    if Path::new("/dev/kfd").exists() {
+        return "AMD compute device node detected (/dev/kfd); ROCm availability not yet validated".into();
+    }
+    if Path::new("/proc/driver/nvidia/version").exists() {
+        return "NVIDIA driver detected; CUDA availability not yet validated".into();
+    }
+    let drm = Path::new("/sys/class/drm");
+    if let Ok(entries) = fs::read_dir(drm) {
+        for entry in entries.flatten() {
+            let vendor = entry.path().join("device/vendor");
+            if fs::read_to_string(vendor)
+                .map(|value| value.trim().eq_ignore_ascii_case("0x1002"))
+                .unwrap_or(false)
+            {
+                return "AMD GPU detected through DRM sysfs; compute runtime not validated".into();
+            }
+        }
+    }
+    "No supported GPU runtime detected; CPU inference remains available".into()
+}
+
+fn print_help() {
+    println!(
+        "Death Knight — Necropolis local-first control plane\n\
+         Usage:\n\
+         dk status\n\
+         dk models\n\
+         dk chat <model> <prompt>\n\
+         dk task add <title>\n\
+         dk task list\n\
+         dk help\n\n\
+         Environment:\n\
+         DK_OLLAMA_URL       Ollama URL (default http://127.0.0.1:11434)\n\
+         DK_OPENAI_BASE_URL  OpenAI-compatible /v1 URL (default http://127.0.0.1:8080/v1)\n\
+         DK_OPENAI_API_KEY   Optional bearer token for compatible servers\n\
+         DK_HOME             State directory (default .dk)"
+    );
+}
+
+fn run(args: &[String]) -> Result<(), String> {
+    match args.first().map(String::as_str) {
+        Some("status") => {
+            println!("Necropolis: online");
+            println!("GPU: {}", gpu_summary());
+            match Inference::detect() {
+                Some(inference) => {
+                    println!("Inference: detected ({})", inference.backend.label());
+                    println!("Endpoint: {}", inference.base_url);
+                    match inference.models() {
+                        Ok(models) => println!("Models: {}", models.len()),
+                        Err(error) => println!("Models: unavailable ({error})"),
+                    }
+                }
+                None => {
+                    println!("Inference: unavailable");
+                    println!("Checked Ollama and OpenAI-compatible local endpoints");
+                }
+            }
+            Ok(())
+        }
+        Some("models") => {
+            let inference = Inference::detect()
+                .ok_or_else(|| "no local inference server detected; start Ollama or a compatible server".to_owned())?;
+            for model in inference.models()? {
+                println!("{model}");
+            }
+            Ok(())
+        }
+        Some("chat") if args.len() >= 3 => {
+            let inference = Inference::detect()
+                .ok_or_else(|| "no local inference server detected".to_owned())?;
+            println!("{}", inference.chat(&args[1], &args[2..].join(" "))?);
+            Ok(())
+        }
+        Some("task") if args.get(1).map(String::as_str) == Some("add") && args.len() >= 3 => {
+            let path = task_path();
+            let mut tasks = load_tasks(&path).map_err(|e| e.to_string())?;
+            let id = tasks.iter().map(|task| task.id).max().unwrap_or(0) + 1;
+            let title = args[2..].join(" ");
+            tasks.push(Task { id, title: title.clone(), created_at: now() });
+            save_tasks(&path, &tasks).map_err(|e| e.to_string())?;
+            println!("Created task #{id}: {title}");
+            Ok(())
+        }
+        Some("task") if args.get(1).map(String::as_str) == Some("list") => {
+            let tasks = load_tasks(&task_path()).map_err(|e| e.to_string())?;
+            if tasks.is_empty() {
+                println!("No tasks.");
+            } else {
+                for task in tasks {
+                    println!("#{} {}", task.id, task.title);
+                }
+            }
+            Ok(())
+        }
+        Some("help") | None => {
+            print_help();
+            Ok(())
+        }
+        Some("task") => Err("usage: dk task add <title> | dk task list".into()),
+        Some("chat") => Err("usage: dk chat <model> <prompt>".into()),
+        Some(command) => Err(format!("unknown command: {command}; run dk help")),
+    }
+}
+
+fn main() {
+    let args: Vec<String> = env::args().skip(1).collect();
+    if let Err(error) = run(&args) {
+        eprintln!("dk: {error}");
+        std::process::exit(2);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn task_store_round_trips() {
+        let path = env::temp_dir().join(format!("dk-necropolis-{}-tasks.json", std::process::id()));
+        let tasks = vec![Task { id: 1, title: "test task".into(), created_at: 42 }];
+        save_tasks(&path, &tasks).expect("save task store");
+        assert_eq!(load_tasks(&path).expect("load task store"), tasks);
+        fs::remove_file(path).expect("remove test store");
+    }
+
+    #[test]
+    fn gpu_detection_returns_a_status_string() {
+        assert!(!gpu_summary().is_empty());
+    }
+
+    #[test]
+    fn backend_labels_are_stable() {
+        assert_eq!(Backend::Ollama.label(), "Ollama");
+        assert_eq!(Backend::OpenAiCompatible.label(), "OpenAI-compatible local server");
+    }
+}
