@@ -19,6 +19,7 @@ cargo run --manifest-path necropolis/Cargo.toml -- models
 cargo run --manifest-path necropolis/Cargo.toml -- chat <model> "prompt"
 cargo run --manifest-path necropolis/Cargo.toml -- task add "Implement a parser"
 cargo run --manifest-path necropolis/Cargo.toml -- task list
+cargo run --manifest-path necropolis/Cargo.toml -- omen rank candidates.json
 ```
 
 ## Inference discovery
@@ -64,3 +65,9 @@ dk ledger verify
 dk ledger tail 20
 dk ledger record build.completed '{"commit":"abc123"}'
 ```
+
+## Omen Engine — C++20 candidate evaluation
+
+Omen uses a bounded C++20 worker pool through a Rust/C ABI boundary to rank candidate measurements. Compilation and test success are correctness gates; passing candidates rank by lower latency, then lower cost. The result and its metrics are recorded in Graveglass. Omen currently ranks supplied measurements; it does not yet execute generated source or independently attest that a supplied test result is genuine.
+
+See [the Omen Engine guide](omen/README.md) for the input schema and CMake test commands.
