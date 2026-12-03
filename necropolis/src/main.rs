@@ -316,6 +316,7 @@ fn print_help() {
          dk status\n\
          dk models\n\
          dk chat <model> <prompt>\n\
+         dk omen rank <metrics.json>\n\
          dk task add <title>\n\
          dk task list\n\
          dk help\n\n\
