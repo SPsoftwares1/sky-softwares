@@ -1,3 +1,5 @@
+mod ledger;
+
 use reqwest::blocking::Client;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -208,6 +210,13 @@ fn now() -> u64 {
         .as_secs()
 }
 
+fn ledger_path() -> PathBuf {
+    env::var_os("DK_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(".dk"))
+        .join("graveglass.jsonl")
+}
+
 fn task_path() -> PathBuf {
     env::var_os("DK_HOME")
         .map(PathBuf::from)
@@ -308,7 +317,49 @@ fn run(args: &[String]) -> Result<(), String> {
         Some("chat") if args.len() >= 3 => {
             let inference = Inference::detect()
                 .ok_or_else(|| "no local inference server detected".to_owned())?;
-            println!("{}", inference.chat(&args[1], &args[2..].join(" "))?);
+            let prompt = args[2..].join(" ");
+            let response = inference.chat(&args[1], &prompt)?;
+            use sha2::{Digest, Sha256};
+            let prompt_hash = format!("{:x}", Sha256::digest(prompt.as_bytes()));
+            let response_hash = format!("{:x}", Sha256::digest(response.as_bytes()));
+            ledger::append(
+                &ledger_path(),
+                "inference.completed",
+                serde_json::json!({
+                    "backend": inference.backend.label(),
+                    "model": args[1],
+                    "prompt_sha256": prompt_hash,
+                    "response_sha256": response_hash
+                }),
+            )
+            .map_err(|error| format!("inference succeeded but provenance recording failed: {error}"))?;
+            println!("{response}");
+            Ok(())
+        }
+        Some("ledger") if args.get(1).map(String::as_str) == Some("verify") => {
+            let result = ledger::verify(&ledger_path())
+                .map_err(|error| format!("Graveglass verification failed: {error}"))?;
+            println!("Graveglass: verified {} events", result.entries);
+            println!("Head: {}", result.head_hash);
+            Ok(())
+        }
+        Some("ledger") if args.get(1).map(String::as_str) == Some("tail") => {
+            let count = args.get(2)
+                .map(|value| value.parse::<usize>())
+                .transpose()
+                .map_err(|_| "ledger tail count must be a non-negative integer".to_owned())?
+                .unwrap_or(10);
+            for entry in ledger::tail(&ledger_path(), count).map_err(|error| error.to_string())? {
+                println!("#{} {} {}", entry.sequence, entry.kind, entry.payload);
+            }
+            Ok(())
+        }
+        Some("ledger") if args.get(1).map(String::as_str) == Some("record") && args.len() >= 4 => {
+            let raw = args[3..].join(" ");
+            let payload = serde_json::from_str(&raw).unwrap_or(serde_json::Value::String(raw));
+            let entry = ledger::append(&ledger_path(), &args[2], payload)
+                .map_err(|error| error.to_string())?;
+            println!("Recorded Graveglass event #{} ({})", entry.sequence, entry.hash);
             Ok(())
         }
         Some("task") if args.get(1).map(String::as_str) == Some("add") && args.len() >= 3 => {
@@ -318,6 +369,11 @@ fn run(args: &[String]) -> Result<(), String> {
             let title = args[2..].join(" ");
             tasks.push(Task { id, title: title.clone(), created_at: now() });
             save_tasks(&path, &tasks).map_err(|e| e.to_string())?;
+            ledger::append(
+                &ledger_path(),
+                "task.created",
+                serde_json::json!({"id": id, "title": title, "created_at": now()}),
+            ).map_err(|error| format!("task saved but Graveglass recording failed: {error}"))?;
             println!("Created task #{id}: {title}");
             Ok(())
         }
@@ -337,6 +393,7 @@ fn run(args: &[String]) -> Result<(), String> {
             Ok(())
         }
         Some("task") => Err("usage: dk task add <title> | dk task list".into()),
+        Some("ledger") => Err("usage: dk ledger verify | dk ledger tail [count] | dk ledger record <kind> <payload>".into()),
         Some("chat") => Err("usage: dk chat <model> <prompt>".into()),
         Some(command) => Err(format!("unknown command: {command}; run dk help")),
     }
