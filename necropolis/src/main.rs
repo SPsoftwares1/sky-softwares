@@ -95,8 +95,12 @@ struct ChatMessageOwned {
 
 impl Inference {
     fn detect() -> Option<Self> {
-        let client = Client::builder()
+        let probe_client = Client::builder()
             .timeout(Duration::from_secs(2))
+            .build()
+            .ok()?;
+        let client = Client::builder()
+            .timeout(Duration::from_secs(120))
             .build()
             .ok()?;
 
@@ -104,7 +108,7 @@ impl Inference {
             .unwrap_or_else(|_| "http://127.0.0.1:11434".to_owned())
             .trim_end_matches('/')
             .to_owned();
-        if client.get(format!("{ollama_url}/api/tags")).send().is_ok() {
+        if probe_client.get(format!("{ollama_url}/api/tags")).send().is_ok() {
             return Some(Self {
                 backend: Backend::Ollama,
                 base_url: ollama_url,
@@ -116,7 +120,7 @@ impl Inference {
             .unwrap_or_else(|_| "http://127.0.0.1:8080/v1".to_owned())
             .trim_end_matches('/')
             .to_owned();
-        if client.get(format!("{openai_url}/models")).send().is_ok() {
+        if probe_client.get(format!("{openai_url}/models")).send().is_ok() {
             return Some(Self {
                 backend: Backend::OpenAiCompatible,
                 base_url: openai_url,
@@ -127,7 +131,7 @@ impl Inference {
         let api_key = env::var("DK_DEEPSEEK_API_KEY").ok();
         if remote_access_enabled(env::var("DK_ALLOW_REMOTE").ok().as_deref(), api_key.as_deref()) {
             let base_url = "https://api.deepseek.com".to_owned();
-            if client
+            if probe_client
                 .get(format!("{base_url}/models"))
                 .bearer_auth(api_key.as_deref().unwrap_or_default())
                 .send()
