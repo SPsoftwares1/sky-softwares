@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, feat/necropolis-dkl-parser]
 
 jobs:
   rust:
@@ -16,6 +16,8 @@ jobs:
         run: cargo test --manifest-path crypt/Cargo.toml
       - name: Test DKL parser
         run: cargo test --manifest-path dk-lang/Cargo.toml
+      - name: Test Metal Catalyst Engine
+        run: cargo test --manifest-path metal-catalyst/Cargo.toml
       - name: Run Rust benchmark smoke test
         run: cargo run --release --manifest-path benchmark/rust/Cargo.toml -- 256 10
 
