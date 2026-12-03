@@ -4,7 +4,7 @@
   <strong>A systems-engineering laboratory for runtimes, native computing, and reproducible experiments.</strong>
 </p>
 
-Death Knight (DK) is an evolving polyglot engineering project: a Rust foundation, C++ performance experiments, a Zig bootstrap, a proposed mission language, and a software-first hardware research track. The ambition is broad; the implementation is intentionally staged.
+Death Knight (DK) is an evolving polyglot engineering project: a Rust foundation, C++ performance experiments, a Zig bootstrap, the DKL mission language, a measured optimization engine, and a software-first hardware research track. The ambition is broad; the implementation is intentionally staged.
 
 **The rule: build it, test it, measure it, publish the evidence.** This repository distinguishes working code from scaffolds, designs, and future work.
 
@@ -21,6 +21,7 @@ DK is a practical place to explore systems problems across language boundaries: 
 | **Rust / C++ benchmark** | <strong>Early experiment</strong> | Kernel comparison scaffold; methodology and CI validation being developed |
 | **Rune · Zig** | <strong>Bootstrap</strong> | Minimal executable |
 | **DK Language (DKL)** | <strong>Parser prototype</strong> | Rust lexer, AST, parser, validation, CLI and Necropolis campaign example; tests authored, execution not yet verified |
+| **Metal Catalyst · Rust** | <strong>Measured prototype</strong> | Evidence-based strategy selector with correctness, regression, selectivity and amortized-savings gates; tests authored, execution not yet verified |
 | **Dread Architecture** | <strong>Research roadmap</strong> | DDB software-board concept and simulation-first hardware/software co-design |
 | **Computational Organs** | <strong>Architecture</strong> | Defined toolchain roles; integrations are not yet implemented |
 | **Necropolis** | <strong>Foundation in progress</strong> | DKL campaign ingestion exists; dispatch, capability policy and bounded execution remain unimplemented |
@@ -80,7 +81,7 @@ The near-term effort is concentrated on the few milestones that unlock the most 
 
 - [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Development protocol](agents/DEVELOPMENT_PROTOCOL.md) · [DK-SUPPORTCRYPT](crypt/DK_SUPPORTCRYPT.md)
 - [Pattern Atlas](docs/PATTERN_ATLAS.md) · [Employment Engine](docs/EMPLOYMENT_ENGINE.md)
-- [DK Language specification](dk-lang/DKL_SPEC.md) · [Polyglot ABI](polyglot/ABI.md)
+- [DK Language specification](dk-lang/DKL_SPEC.md) · [Metal Catalyst Engine](docs/METAL_CATALYST_ENGINE.md) · [Polyglot ABI](polyglot/ABI.md)
 - [Dread Architecture](docs/DREAD_ARCHITECTURE.md) · [Computational Organs](docs/COMPUTATIONAL_ORGANS.md) · [C++ performance roadmap](docs/CPP_PERFORMANCE_ORGAN_ROADMAP.md) · [Portfolio readiness audit](docs/PORTFOLIO_READINESS.md)\n- [Benchmark methodology and run instructions](benchmark/README.md)
 
 ## Trust and quality principles
