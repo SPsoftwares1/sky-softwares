@@ -148,7 +148,17 @@ impl Inference {
             Backend::Ollama => format!("{}/api/tags", self.base_url),
             Backend::OpenAiCompatible | Backend::DeepSeek => format!("{}/models", self.base_url),
         };
-        let response = self.client.get(url).send().map_err(|e| e.to_string())?;
+        let mut request = self.client.get(url);
+        if self.backend == Backend::DeepSeek {
+            let token = env::var("DK_DEEPSEEK_API_KEY")
+                .map_err(|_| "DK_DEEPSEEK_API_KEY is required for DeepSeek model discovery".to_owned())?;
+            request = request.bearer_auth(token);
+        } else if self.backend == Backend::OpenAiCompatible {
+            if let Ok(token) = env::var("DK_OPENAI_API_KEY") {
+                request = request.bearer_auth(token);
+            }
+        }
+        let response = request.send().map_err(|e| e.to_string())?;
         if !response.status().is_success() {
             return Err(format!("model listing returned HTTP {}", response.status()));
         }
