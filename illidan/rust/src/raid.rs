@@ -895,11 +895,28 @@ pub fn run_black_temple_trial<T: Clone>(
     muru_policy: MuruPolicy,
     verifier: impl Fn(&T) -> bool,
 ) -> Result<BlackTempleReport<T>, RaidError> {
-    let threat = escalation_policy.profile(
+    // M'uru is the power source for the raid: apply its capped resource,
+    // inversion-depth, and difficulty amplification before downstream systems.
+    let muru = muru_amplify(trial.active_subsystems, muru_policy)?;
+    let effective_inversion_depth = trial
+        .inversion_depth
+        .checked_add(muru.inversion_depth_bonus)
+        .ok_or(RaidError::ArithmeticOverflow)?;
+    let effective_global_budget = trial
+        .global_budget
+        .checked_add(muru.overcharge_budget)
+        .ok_or(RaidError::ArithmeticOverflow)?;
+
+    let mut threat = escalation_policy.profile(
         trial.trial,
-        trial.inversion_depth,
+        effective_inversion_depth,
         trial.shard_complexity,
     )?;
+    threat.difficulty *= muru.difficulty_multiplier;
+    if !threat.difficulty.is_finite() {
+        return Err(RaidError::EscalationOverflow);
+    }
+
     let trial_directives = directives(threat.stage).to_vec();
     if threat.stage == EscalationStage::Judge && !trial.mastery_verified {
         return Err(RaidError::MasteryGateFailed);
@@ -913,7 +930,7 @@ pub fn run_black_temple_trial<T: Clone>(
     let resource_allocations = gurtogg_overcharge_allocate(
         &scores,
         trial.trial,
-        trial.global_budget,
+        effective_global_budget,
         trial.per_shard_cap,
         trial.overcharge_policy,
     )?;
@@ -930,8 +947,6 @@ pub fn run_black_temple_trial<T: Clone>(
         Some(sequence) => Some(akama_predict(&sequence, trial.max_sequence_degree)?),
         None => None,
     };
-    let muru = muru_amplify(trial.active_subsystems, muru_policy)?;
-
     Ok(BlackTempleReport {
         threat,
         directives: trial_directives,
@@ -990,6 +1005,12 @@ mod trial_tests {
         .unwrap();
 
         assert_eq!(report.threat.stage, EscalationStage::Judge);
+        assert_eq!(report.threat.inversion_depth, 10);
+        assert!(report.threat.difficulty > 0.0);
+        assert_eq!(
+            report.resource_allocations.iter().map(|entry| entry.allocated).sum::<u64>(),
+            16
+        );
         assert!(report.directives.contains(&Directive::ProveMasteryBeforeCompletion));
         assert_eq!(report.shard_validation.accepted.len(), 1);
         assert_eq!(report.shard_validation.rejected.len(), 1);
