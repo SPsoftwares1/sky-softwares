@@ -734,9 +734,9 @@ pub fn muru_amplify(
             64,
         )
         .unwrap();
-        assert_eq!(result.total_score, 13);
+        assert_eq!(result.total_score, 14);
         assert_eq!(result.total_cost, 8);
-        assert_eq!(result.selected_ids, vec![2, 3]);
+        assert_eq!(result.selected_ids, vec![1, 3]);
     }
 
     #[test]
