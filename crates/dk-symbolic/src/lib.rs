@@ -351,8 +351,11 @@ fn activate_rules(
             if fact_id >= atom_count {
                 continue;
             }
-            for edge in watcher_offsets[fact_id]..watcher_offsets[fact_id + 1] {
-                let rule_id = watcher_rules[edge];
+            for &rule_id in watcher_rules
+                .iter()
+                .take(watcher_offsets[fact_id + 1])
+                .skip(watcher_offsets[fact_id])
+            {
                 if remaining[rule_id] == 0 {
                     continue;
                 }
