@@ -1,4 +1,5 @@
 use illidan_math::engine::{execute, IllidanConfig, IllidanError};
+use illidan_math::lifting::exhaustive_roots;
 use std::env;
 use std::process::ExitCode;
 
@@ -17,6 +18,8 @@ POLYNOMIAL:
 LIFT BUDGETS:
   --max-nodes=10000000     Maximum polynomial evaluations
   --max-candidates=1000000 Maximum live residue shards
+  --compare-exhaustive=true Compare exact roots with exhaustive enumeration
+  --baseline-max-nodes=10000000 Maximum exhaustive baseline evaluations
 
 BLACK TEMPLE:
   --trial=1                Trial number; trial 4 enters Kil'jaeden Judge
@@ -37,8 +40,16 @@ BLACK TEMPLE:
 
 EXAMPLE:
   illidan solve --coeff=-5,1 --target=0 --prime=2 --precision=12
+  illidan solve --coeff=-5,1 --prime=2 --precision=12 --compare-exhaustive=true
   illidan solve --trial=4 --mastery-verified=true --sequence=1,4,9,16
 "
+}
+
+#[derive(Debug)]
+struct CliArgs {
+    config: IllidanConfig,
+    compare_exhaustive: bool,
+    baseline_max_nodes: u64,
 }
 
 fn parse_value<T: std::str::FromStr>(name: &str, value: &str) -> Result<T, String> {
@@ -57,11 +68,13 @@ fn parse_list<T: std::str::FromStr>(name: &str, value: &str) -> Result<Vec<T>, S
         .collect()
 }
 
-fn parse_args<I>(arguments: I) -> Result<IllidanConfig, String>
+fn parse_args<I>(arguments: I) -> Result<CliArgs, String>
 where
     I: IntoIterator<Item = String>,
 {
     let mut config = IllidanConfig::default();
+    let mut compare_exhaustive = false;
+    let mut baseline_max_nodes = 10_000_000_u64;
     let mut seen = std::collections::BTreeSet::new();
 
     for argument in arguments {
@@ -79,6 +92,8 @@ where
             "--precision" => config.precision = parse_value(name, value)?,
             "--max-nodes" => config.lift.max_nodes = parse_value(name, value)?,
             "--max-candidates" => config.lift.max_candidates = parse_value(name, value)?,
+            "--compare-exhaustive" => compare_exhaustive = parse_value(name, value)?,
+            "--baseline-max-nodes" => baseline_max_nodes = parse_value(name, value)?,
             "--trial" => config.trial = parse_value(name, value)?,
             "--mastery-verified" => config.mastery_verified = parse_value(name, value)?,
             "--inversion-depth" => config.inversion_depth = parse_value(name, value)?,
@@ -96,10 +111,15 @@ where
         }
     }
 
-    Ok(config)
+    Ok(CliArgs {
+        config,
+        compare_exhaustive,
+        baseline_max_nodes,
+    })
 }
 
-fn run(config: IllidanConfig) -> Result<(), String> {
+fn run(args: CliArgs) -> Result<(), String> {
+    let config = args.config;
     let report = execute(config.clone()).map_err(|error| match error {
         IllidanError::Lift(error) => format!("Dual-Glaive lifting failed: {error:?}"),
         IllidanError::Raid(error) => format!("Black Temple trial failed: {error:?}"),
@@ -115,8 +135,30 @@ fn run(config: IllidanConfig) -> Result<(), String> {
     println!("roots: {:?}", report.lifting.roots);
     println!("root_count: {}", report.lifting.roots.len());
     println!("lift_nodes_visited: {}", report.lifting.nodes_visited);
-    println!();
+    println!("lift_polynomial_evaluations: {}", report.lifting.polynomial_evaluations);
 
+    if args.compare_exhaustive {
+        let baseline = exhaustive_roots(
+            &config.coefficients,
+            config.target,
+            config.prime,
+            config.precision,
+            args.baseline_max_nodes,
+        )
+        .map_err(|error| format!("exhaustive baseline failed: {error:?}"))?;
+        let roots_match = baseline == report.lifting.roots;
+        println!();
+        println!("EXHAUSTIVE BASELINE");
+        println!("candidate_space: {}", report.lifting.modulus);
+        println!("baseline_polynomial_evaluations: {}", report.lifting.modulus);
+        println!("dual_glaive_polynomial_evaluations: {}", report.lifting.polynomial_evaluations);
+        println!("roots_match: {roots_match}");
+        if !roots_match {
+            return Err("Dual-Glaive roots differ from exhaustive reference".into());
+        }
+    }
+
+    println!();
     println!("DUAL-GLAIVE LEVELS");
     println!("precision,parent_shards,tested_digits,rejected_digits,surviving_shards,max_children");
     for level in &report.lifting.levels {
@@ -247,18 +289,22 @@ mod tests {
             "--expect-features=1,2",
             "--observed-features=2,3",
             "--sequence=1,4,9,16",
+            "--compare-exhaustive=true",
+            "--baseline-max-nodes=5000",
         ]))
         .unwrap();
 
-        assert_eq!(parsed.coefficients, vec![-5, 1]);
-        assert_eq!(parsed.target, -2);
-        assert_eq!(parsed.prime, 3);
-        assert_eq!(parsed.precision, 4);
-        assert_eq!(parsed.trial, 4);
-        assert!(parsed.mastery_verified);
-        assert_eq!(parsed.expected_features, vec![1, 2]);
-        assert_eq!(parsed.observed_features, vec![2, 3]);
-        assert_eq!(parsed.sequence, Some(vec![1, 4, 9, 16]));
+        assert_eq!(parsed.config.coefficients, vec![-5, 1]);
+        assert_eq!(parsed.config.target, -2);
+        assert_eq!(parsed.config.prime, 3);
+        assert_eq!(parsed.config.precision, 4);
+        assert_eq!(parsed.config.trial, 4);
+        assert!(parsed.config.mastery_verified);
+        assert_eq!(parsed.config.expected_features, vec![1, 2]);
+        assert_eq!(parsed.config.observed_features, vec![2, 3]);
+        assert_eq!(parsed.config.sequence, Some(vec![1, 4, 9, 16]));
+        assert!(parsed.compare_exhaustive);
+        assert_eq!(parsed.baseline_max_nodes, 5_000);
     }
 
     #[test]
@@ -277,9 +323,10 @@ mod tests {
     #[test]
     fn default_cli_configuration_is_the_documented_linear_trial() {
         let parsed = parse_args(Vec::<String>::new()).unwrap();
-        assert_eq!(parsed.coefficients, vec![-5, 1]);
-        assert_eq!(parsed.prime, 2);
-        assert_eq!(parsed.precision, 12);
-        assert_eq!(parsed.trial, 1);
+        assert_eq!(parsed.config.coefficients, vec![-5, 1]);
+        assert_eq!(parsed.config.prime, 2);
+        assert_eq!(parsed.config.precision, 12);
+        assert_eq!(parsed.config.trial, 1);
+        assert!(!parsed.compare_exhaustive);
     }
 }
