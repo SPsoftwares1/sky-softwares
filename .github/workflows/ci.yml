@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: mlugg/setup-zig@v2
         with:
-          version: 0.14.1
+          version: 0.17.1
       - name: Test Zig kernel
         run: zig test engines/zig/src/lib.zig
       - name: Build Zig static library
@@ -32,7 +32,7 @@ jobs:
           zig build-lib engines/zig/src/lib.zig -O ReleaseFast -static -femit-bin=target/native/libdk_zig_engine.a
       - name: Test Rust to Zig FFI parity
         env:
-          RUSTFLAGS: -L native=target/native
+          RUSTFLAGS: -L native=${{ github.workspace }}/target/native
         run: cargo test -p dk-core --features zig-ffi
       - name: Run native kernel benchmark smoke test
         env:
