@@ -1,37 +1,43 @@
-use illidan_math::lifting::{solve_congruence, LiftConfig};
+use illidan_math::engine::{execute, IllidanConfig, IllidanError};
 use std::env;
 use std::process::ExitCode;
 
-#[derive(Debug, PartialEq, Eq)]
-struct Args {
-    coefficients: Vec<i128>,
-    target: i128,
-    prime: u64,
-    precision: u32,
-    max_nodes: u64,
-    max_candidates: usize,
-}
-
 fn usage() -> &'static str {
-    "Illidan — Dual-Glaive finite p-adic congruence solver
+    "Illidan — Dual-Glaive + Black Temple execution engine
 
 USAGE:
-  illidan solve --coeff=C0,C1,... --target=N --prime=P --precision=K [limits]
+  illidan solve [--name=value ...]
 
-COEFFICIENTS:
-  Ascending degree order: C0 + C1*x + C2*x^2 + ...
+POLYNOMIAL:
+  --coeff=-5,1             Ascending degree: -5 + 1*x
+  --target=0               Right-hand side (default: 0)
+  --prime=2                Prime base (default: 2)
+  --precision=12           Solve modulo prime^precision (default: 12)
 
-OPTIONS:
-  --coeff         Required comma-separated signed i128 coefficients
-  --target        Required signed i128 target (default: 0)
-  --prime         Required prime base p (u64)
-  --precision     Required p-adic precision k (u32)
-  --max-nodes     Maximum polynomial evaluations (default: 10000000)
-  --max-candidates Maximum surviving residue classes per level (default: 1000000)
-  --help          Show this help
+LIFT BUDGETS:
+  --max-nodes=10000000     Maximum polynomial evaluations
+  --max-candidates=1000000 Maximum live residue shards
+
+BLACK TEMPLE:
+  --trial=1                Trial number; trial 4 enters Kil'jaeden Judge
+  --mastery-verified=false Explicit external mastery result for Judge
+  --inversion-depth=1      Inversion depth supplied to escalation
+  --shard-complexity=1     Shard complexity supplied to escalation
+  --global-budget=10000    Gurtogg global allocation budget
+  --per-shard-cap=1000     Gurtogg per-shard allocation cap
+  --branch-budget=10000    Illidari Council compute-cost budget
+  --max-search-states=100000 Bounded Pareto frontier size
+  --active-subsystems=7    M'uru active subsystem count
+  --expect-features=1,2    Optional expected feature identifiers
+  --observed-features=2,3  Optional observed feature identifiers
+  --sequence=1,4,9,16      Optional Akama finite-difference sequence
+  --max-sequence-degree=4  Maximum candidate polynomial degree
+
+  --help                   Show this help
 
 EXAMPLE:
   illidan solve --coeff=-5,1 --target=0 --prime=2 --precision=12
+  illidan solve --trial=4 --mastery-verified=true --sequence=1,4,9,16
 "
 }
 
@@ -41,79 +47,79 @@ fn parse_value<T: std::str::FromStr>(name: &str, value: &str) -> Result<T, Strin
         .map_err(|_| format!("invalid value for {name}: {value}"))
 }
 
-fn parse_args<I>(arguments: I) -> Result<Args, String>
+fn parse_list<T: std::str::FromStr>(name: &str, value: &str) -> Result<Vec<T>, String> {
+    if value.is_empty() {
+        return Err(format!("{name} must not be empty"));
+    }
+    value
+        .split(',')
+        .map(|part| parse_value(name, part.trim()))
+        .collect()
+}
+
+fn parse_args<I>(arguments: I) -> Result<IllidanConfig, String>
 where
     I: IntoIterator<Item = String>,
 {
-    let mut coefficients = None;
-    let mut target = 0_i128;
-    let mut prime = None;
-    let mut precision = None;
-    let mut max_nodes = 10_000_000_u64;
-    let mut max_candidates = 1_000_000_usize;
+    let mut config = IllidanConfig::default();
+    let mut seen = std::collections::BTreeSet::new();
 
     for argument in arguments {
         let (name, value) = argument
             .split_once('=')
             .ok_or_else(|| format!("expected --name=value, received: {argument}"))?;
+        if !seen.insert(name.to_string()) {
+            return Err(format!("{name} may only be supplied once"));
+        }
 
         match name {
-            "--coeff" => {
-                if coefficients.is_some() {
-                    return Err("--coeff may only be supplied once".into());
-                }
-                let parsed = value
-                    .split(',')
-                    .map(|part| parse_value::<i128>("--coeff", part.trim()))
-                    .collect::<Result<Vec<_>, _>>()?;
-                if parsed.is_empty() {
-                    return Err("--coeff must contain at least one coefficient".into());
-                }
-                coefficients = Some(parsed);
-            }
-            "--target" => target = parse_value("--target", value)?,
-            "--prime" => prime = Some(parse_value("--prime", value)?),
-            "--precision" => precision = Some(parse_value("--precision", value)?),
-            "--max-nodes" => max_nodes = parse_value("--max-nodes", value)?,
-            "--max-candidates" => max_candidates = parse_value("--max-candidates", value)?,
+            "--coeff" => config.coefficients = parse_list(name, value)?,
+            "--target" => config.target = parse_value(name, value)?,
+            "--prime" => config.prime = parse_value(name, value)?,
+            "--precision" => config.precision = parse_value(name, value)?,
+            "--max-nodes" => config.lift.max_nodes = parse_value(name, value)?,
+            "--max-candidates" => config.lift.max_candidates = parse_value(name, value)?,
+            "--trial" => config.trial = parse_value(name, value)?,
+            "--mastery-verified" => config.mastery_verified = parse_value(name, value)?,
+            "--inversion-depth" => config.inversion_depth = parse_value(name, value)?,
+            "--shard-complexity" => config.shard_complexity = parse_value(name, value)?,
+            "--global-budget" => config.global_budget = parse_value(name, value)?,
+            "--per-shard-cap" => config.per_shard_cap = parse_value(name, value)?,
+            "--branch-budget" => config.branch_budget = parse_value(name, value)?,
+            "--max-search-states" => config.max_search_states = parse_value(name, value)?,
+            "--active-subsystems" => config.active_subsystems = parse_value(name, value)?,
+            "--expect-features" => config.expected_features = parse_list(name, value)?,
+            "--observed-features" => config.observed_features = parse_list(name, value)?,
+            "--sequence" => config.sequence = Some(parse_list(name, value)?),
+            "--max-sequence-degree" => config.max_sequence_degree = parse_value(name, value)?,
             _ => return Err(format!("unknown option: {name}")),
         }
     }
 
-    Ok(Args {
-        coefficients: coefficients.ok_or_else(|| "missing --coeff".to_string())?,
-        target,
-        prime: prime.ok_or_else(|| "missing --prime".to_string())?,
-        precision: precision.ok_or_else(|| "missing --precision".to_string())?,
-        max_nodes,
-        max_candidates,
-    })
+    Ok(config)
 }
 
-fn run(args: Args) -> Result<(), String> {
-    let report = solve_congruence(
-        &args.coefficients,
-        args.target,
-        args.prime,
-        args.precision,
-        LiftConfig {
-            max_nodes: args.max_nodes,
-            max_candidates: args.max_candidates,
-        },
-    )
-    .map_err(|error| format!("Dual-Glaive execution failed: {error:?}"))?;
+fn run(config: IllidanConfig) -> Result<(), String> {
+    let report = execute(config.clone()).map_err(|error| match error {
+        IllidanError::Lift(error) => format!("Dual-Glaive lifting failed: {error:?}"),
+        IllidanError::Raid(error) => format!("Black Temple trial failed: {error:?}"),
+    })?;
 
-    println!("ILLIDAN / DUAL-GLAIVE");
-    println!("equation: f(x) = {} (mod {}^{})", args.target, args.prime, args.precision);
-    println!("coefficients (ascending degree): {:?}", args.coefficients);
-    println!("modulus: {}", report.modulus);
-    println!("roots: {:?}", report.roots);
-    println!("root_count: {}", report.roots.len());
-    println!("nodes_visited: {}", report.nodes_visited);
+    println!("ILLIDAN / BLACK TEMPLE");
+    println!(
+        "equation: f(x) = {} (mod {}^{})",
+        config.target, config.prime, config.precision
+    );
+    println!("coefficients (ascending degree): {:?}", config.coefficients);
+    println!("modulus: {}", report.lifting.modulus);
+    println!("roots: {:?}", report.lifting.roots);
+    println!("root_count: {}", report.lifting.roots.len());
+    println!("lift_nodes_visited: {}", report.lifting.nodes_visited);
     println!();
-    println!("LEVELS");
+
+    println!("DUAL-GLAIVE LEVELS");
     println!("precision,parent_shards,tested_digits,rejected_digits,surviving_shards,max_children");
-    for level in &report.levels {
+    for level in &report.lifting.levels {
         println!(
             "{},{},{},{},{},{}",
             level.precision,
@@ -124,14 +130,69 @@ fn run(args: Args) -> Result<(), String> {
             level.maximum_children_per_parent
         );
     }
+
     println!();
-    println!("CYCLE");
-    for transition in &report.transitions {
+    println!("KIL'JAEDEN");
+    println!("trial: {}", report.raid.threat.trial);
+    println!("stage: {:?}", report.raid.threat.stage);
+    println!("difficulty: {:.6}", report.raid.threat.difficulty);
+    println!("directives: {:?}", report.raid.directives);
+
+    println!();
+    println!("GURTOGG / OVERCHARGE ALLOCATION");
+    for allocation in &report.raid.resource_allocations {
+        println!(
+            "shard={} score={} allocated={}",
+            allocation.shard_id, allocation.score, allocation.allocated
+        );
+    }
+
+    println!();
+    println!("TERON / INDEPENDENT VERIFICATION");
+    println!("accepted: {:?}", report.raid.shard_validation.accepted.iter().map(|shard| shard.id).collect::<Vec<_>>());
+    println!("rejected: {:?}", report.raid.shard_validation.rejected.iter().map(|shard| shard.shard.id).collect::<Vec<_>>());
+
+    println!();
+    println!("RELIQUARY / DEPENDENCY ORDER");
+    println!("{:?}", report.raid.dependency_order);
+
+    println!();
+    println!("MOTHER SHAHRAZ / ANTI-FEATURES");
+    println!("missing: {:?}", report.raid.anti_features.missing);
+    println!("unexpected: {:?}", report.raid.anti_features.unexpected);
+
+    println!();
+    println!("ILLIDARI COUNCIL / BRANCH SELECTION");
+    println!("selected: {:?}", report.raid.branch_selection.selected_ids);
+    println!("score: {}", report.raid.branch_selection.total_score);
+    println!("cost: {}", report.raid.branch_selection.total_cost);
+
+    println!();
+    println!("AKAMA / PATTERN RECONSTRUCTION");
+    match report.raid.sequence_prediction {
+        Some(prediction) => {
+            println!("candidate_next_value: {}", prediction.next_value);
+            println!("candidate_degree: {}", prediction.degree);
+            println!("status: candidate only; generating rule is not proven");
+        }
+        None => println!("status: not requested"),
+    }
+
+    println!();
+    println!("M'URU / METAMORPHIC AMPLIFICATION");
+    println!("difficulty_multiplier: {:.6}", report.raid.muru.difficulty_multiplier);
+    println!("overcharge_budget: {}", report.raid.muru.overcharge_budget);
+    println!("inversion_depth_bonus: {}", report.raid.muru.inversion_depth_bonus);
+
+    println!();
+    println!("CYCLE TRACE");
+    for transition in &report.lifting.transitions {
         println!(
             "level={} {:?} -> {:?}",
             transition.level, transition.from, transition.to
         );
     }
+    println!("result: BLACK_TEMPLE_TRIAL_COMPLETE");
     Ok(())
 }
 
@@ -175,57 +236,50 @@ mod tests {
     }
 
     #[test]
-    fn parses_signed_coefficients_and_explicit_limits() {
+    fn parses_solver_and_black_temple_configuration() {
         let parsed = parse_args(values(&[
             "--coeff=-5,1",
             "--target=-2",
             "--prime=3",
             "--precision=4",
-            "--max-nodes=500",
-            "--max-candidates=40",
+            "--trial=4",
+            "--mastery-verified=true",
+            "--expect-features=1,2",
+            "--observed-features=2,3",
+            "--sequence=1,4,9,16",
         ]))
         .unwrap();
 
-        assert_eq!(
-            parsed,
-            Args {
-                coefficients: vec![-5, 1],
-                target: -2,
-                prime: 3,
-                precision: 4,
-                max_nodes: 500,
-                max_candidates: 40,
-            }
-        );
+        assert_eq!(parsed.coefficients, vec![-5, 1]);
+        assert_eq!(parsed.target, -2);
+        assert_eq!(parsed.prime, 3);
+        assert_eq!(parsed.precision, 4);
+        assert_eq!(parsed.trial, 4);
+        assert!(parsed.mastery_verified);
+        assert_eq!(parsed.expected_features, vec![1, 2]);
+        assert_eq!(parsed.observed_features, vec![2, 3]);
+        assert_eq!(parsed.sequence, Some(vec![1, 4, 9, 16]));
     }
 
     #[test]
-    fn rejects_missing_required_arguments() {
+    fn rejects_unknown_duplicate_and_malformed_options() {
         assert_eq!(
-            parse_args(values(&["--coeff=1,2", "--prime=2"])),
-            Err("missing --precision".into())
+            parse_args(values(&["--coeff=1", "--coeff=2"])).unwrap_err(),
+            "--coeff may only be supplied once"
         );
+        assert_eq!(
+            parse_args(values(&["--mystery=1"])).unwrap_err(),
+            "unknown option: --mystery"
+        );
+        assert!(parse_args(values(&["--coeff=1,broken"])).is_err());
     }
 
     #[test]
-    fn rejects_unknown_and_duplicate_options() {
-        assert_eq!(
-            parse_args(values(&[
-                "--coeff=1",
-                "--coeff=2",
-                "--prime=2",
-                "--precision=3"
-            ])),
-            Err("--coeff may only be supplied once".into())
-        );
-        assert_eq!(
-            parse_args(values(&[
-                "--coeff=1",
-                "--prime=2",
-                "--precision=3",
-                "--mystery=1"
-            ])),
-            Err("unknown option: --mystery".into())
-        );
+    fn default_cli_configuration_is_the_documented_linear_trial() {
+        let parsed = parse_args(Vec::<String>::new()).unwrap();
+        assert_eq!(parsed.coefficients, vec![-5, 1]);
+        assert_eq!(parsed.prime, 2);
+        assert_eq!(parsed.precision, 12);
+        assert_eq!(parsed.trial, 1);
     }
 }
