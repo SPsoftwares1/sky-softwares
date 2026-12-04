@@ -269,6 +269,12 @@ impl Ledger {
     pub fn new(path: impl Into<PathBuf>) -> Self { Self { path: path.into() } }
 
     pub fn list(&self) -> Result<Vec<Opportunity>, LedgerError> {
+        self.ensure_parent()?;
+        let _lock = LedgerLock::acquire(&self.path)?;
+        self.read_all()
+    }
+
+    fn read_all(&self) -> Result<Vec<Opportunity>, LedgerError> {
         let mut latest = BTreeMap::<String, Opportunity>::new();
         if !self.path.exists() { return Ok(Vec::new()); }
         let file = File::open(&self.path)?;
@@ -284,16 +290,18 @@ impl Ledger {
     }
 
     pub fn insert(&self, item: Opportunity) -> Result<(), LedgerError> {
+        self.ensure_parent()?;
         let _lock = LedgerLock::acquire(&self.path)?;
-        if self.list()?.iter().any(|existing| existing.id == item.id) {
+        if self.read_all()?.iter().any(|existing| existing.id == item.id) {
             return Err(LedgerError::Duplicate(item.id));
         }
         self.append_locked(&item)
     }
 
     pub fn advance(&self, id: &str, target: Stage) -> Result<Opportunity, LedgerError> {
+        self.ensure_parent()?;
         let _lock = LedgerLock::acquire(&self.path)?;
-        let mut items = self.list()?;
+        let mut items = self.read_all()?;
         let item = items.iter_mut().find(|item| item.id == id)
             .ok_or_else(|| LedgerError::Missing(id.to_owned()))?;
         item.advance(target)?;
