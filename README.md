@@ -19,7 +19,7 @@ DK is a practical place to explore systems problems across language boundaries: 
 | **Crypt · Rust** | <strong>Implemented MVP</strong> | CLI mission ledger plus DK-SUPPORTCRYPT incident triage, bounded read-only tools, PII-like redaction and six-point response evaluation; tests authored, execution not yet verified |
 | **Grave Scheduler · C++20** | <strong>Prototype</strong> | Thread-pool scaffold; task queue and shutdown; tests still needed |
 | **Rust / C++ benchmark** | <strong>Early experiment</strong> | Kernel comparison scaffold; methodology and CI validation being developed |
-| **DK Core 001 · Rust + Zig** | <strong>Native kernel MVP</strong> | Rust reference implementation, Zig C ABI kernel, parity tests and repeatable benchmark; CI verification pending |
+| **DK Core 001 · Rust + Zig** | <strong>Native kernel MVP</strong> | Rust reference implementation, Zig C ABI kernel and parity tests; GitHub Actions passing, AMD Halo benchmark pending |
 | **Rune · Zig** | <strong>Bootstrap</strong> | Minimal executable |
 | **DK Language (DKL)** | <strong>Specification</strong> | Mission DSL design and sample; parser not implemented |
 | **Dread Architecture** | <strong>Research roadmap</strong> | DDB software-board concept and simulation-first hardware/software co-design |
@@ -58,7 +58,7 @@ Zig and Rust FFI parity (see [build instructions](engines/zig/README.md)):
 zig test engines/zig/src/lib.zig
 mkdir -p target/native
 zig build-lib engines/zig/src/lib.zig -O ReleaseFast -static -femit-bin=target/native/libdk_zig_engine.a
-RUSTFLAGS="-L native=target/native" cargo test -p dk-core --features zig-ffi
+RUSTFLAGS="-L native=$(pwd)/target/native" cargo test -p dk-core --features zig-ffi
 RUSTFLAGS="-L native=target/native" cargo run --release -p dk-core --features zig-ffi --bin dk-bench -- 4096 1000
 ```
 
