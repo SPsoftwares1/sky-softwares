@@ -203,7 +203,7 @@ fn validate_url(value: &str) -> Result<(), LedgerError> {
     let Some((scheme, rest)) = value.split_once("://") else {
         return Err(LedgerError::Invalid("source URLs must be absolute HTTPS URLs".into()));
     };
-    let host = rest.split(|character| matches!(character, '/' | '?' | '#')).next().unwrap_or_default();
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
     if !scheme.eq_ignore_ascii_case("https") || host.is_empty() || host.contains(char::is_whitespace) {
         return Err(LedgerError::Invalid("source URLs must use HTTPS and contain a host".into()));
     }
@@ -233,7 +233,7 @@ fn stable_id(url: &str) -> String {
 
 fn canonical_url(url: &str) -> String {
     let (scheme, rest) = url.split_once("://").expect("validated URL");
-    let host_end = rest.find(|character| matches!(character, '/' | '?' | '#')).unwrap_or(rest.len());
+    let host_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     let (host, suffix) = rest.split_at(host_end);
     let mut normalized = format!("{}://{}{}", scheme.to_ascii_lowercase(), host.to_ascii_lowercase(), suffix);
     if !normalized.contains('?') && !normalized.contains('#') {
