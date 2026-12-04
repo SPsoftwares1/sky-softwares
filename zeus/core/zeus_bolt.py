@@ -1,13 +1,4 @@
-"""Executable core of ZEUS Bolt.
-
-The mythic vocabulary is a typed control protocol:
-Kosmos plans, Phortio accumulates evidence, Astrapē routes,
-Keraunoktypos executes, Kataigida explores in bounded parallel,
-Chryse Tome allocates context, and Dike verifies outcomes.
-
-This module is a deterministic reference implementation, not an autonomous
-agent and not a claim of frontier-model capability by itself.
-"""
+"""Deterministic reference kernel for the ZEUS Bolt control protocol."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -18,6 +9,15 @@ from typing import Iterable
 PHI = 1.618033988749895
 CHARGE_TTL_SECONDS = 5.0
 MAX_CHARGES = 3
+
+# Capability names are identifiers, not arbitrary executable commands.
+DEFAULT_CAPABILITIES = {
+    "egglog_rewrite": "symbolic.egglog",
+    "symbolic_verify": "symbolic.dread_math",
+    "repo_read": "repository.read",
+    "repo_patch": "repository.patch",
+    "run_tests": "verification.tests",
+}
 
 
 class Law(str, Enum):
@@ -97,7 +97,7 @@ class ContextAllocation:
 
 
 def allocate_context(total_tokens: int) -> ContextAllocation:
-    """Reserve 61.8% for mission-critical context, 38.2% for support."""
+    """Allocate 61.8% of context to mission-critical evidence, 38.2% to support."""
     if total_tokens < 0:
         raise ValueError("token budget cannot be negative")
     core = floor(total_tokens / PHI)
@@ -117,6 +117,14 @@ def greek_numeral(number: int) -> str:
     return ("͵" + ones[thousands] if thousands else "") + hundreds[h] + tens[t] + ones[o] + "ʹ"
 
 
+def route_capability(tool_name: str, capabilities: dict[str, str] | None = None) -> str:
+    """Astrapē: exact allow-list routing; never infer a fallback tool."""
+    routes = DEFAULT_CAPABILITIES if capabilities is None else capabilities
+    if tool_name not in routes:
+        raise ValueError(f"Astrapē rejects undeclared capability: {tool_name}")
+    return routes[tool_name]
+
+
 @dataclass(frozen=True)
 class MissionNode:
     node_id: str
@@ -124,9 +132,9 @@ class MissionNode:
 
 
 def validate_kosmos(nodes: Iterable[MissionNode]) -> list[str]:
-    """Validate a mission DAG; cycles and missing dependencies violate Kosmos."""
+    """Kosmos: validate a mission DAG and return dependency-first order."""
     items = {n.node_id: n for n in nodes}
-    if len(items) == 0:
+    if not items:
         raise ValueError("Kosmos requires at least one mission node")
     for node in items.values():
         missing = set(node.dependencies) - items.keys()
@@ -171,9 +179,11 @@ class ZeusBolt:
     def ability(self, ability: Ability, *, now: float, safe: bool = False,
                 independent_tasks: int = 0, concurrency_limit: int = 4) -> dict:
         self.charges.expire(now)
+        if concurrency_limit < 1:
+            raise ValueError("concurrency_limit must be positive")
         if ability is Ability.CHAIN_LIGHTNING:
             if independent_tasks < 1:
-                raise ValueError("Chain Lightning requires at least one dependent task")
+                raise ValueError("Chain Lightning requires at least one task")
             return {"route": "dependency_fanout", "tasks": independent_tasks,
                     "max_concurrency": min(independent_tasks, concurrency_limit)}
         if ability is Ability.THUNDERCLAP:
@@ -200,15 +210,11 @@ class ZeusBolt:
 
     def verify(self, checks: dict[str, bool]) -> State:
         self.state = State.VERIFYING
-        if not checks or not all(checks.values()):
-            self.state = State.FAILED
-        else:
-            self.state = State.COMPLETE
+        self.state = State.COMPLETE if checks and all(checks.values()) else State.FAILED
         return self.state
 
 
 def cyclopes_review() -> tuple[str, ...]:
-    """Three specialist review lenses: architecture, lightning/tooling, performance."""
     return ("Brontes: correctness and architecture",
             "Steropes: security and tool-boundary integrity",
             "Arges: performance, resource budgets, and observability")
