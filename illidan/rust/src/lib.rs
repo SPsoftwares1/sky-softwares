@@ -3,6 +3,7 @@
 //! None from valuation represents v_p(0) = +infinity.
 
 pub mod lifting;
+pub mod raid;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ArithmeticError {
