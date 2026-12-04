@@ -4,6 +4,7 @@
 
 pub mod engine;
 pub mod lifting;
+pub mod null_byte;
 pub mod raid;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
