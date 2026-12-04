@@ -183,6 +183,7 @@ pub fn solve_congruence(
         transition(&mut transitions, level, CycleState::InversionPrep, CycleState::Devour);
         transition(&mut transitions, level, CycleState::Devour, CycleState::OverchargeSchedule);
 
+        let nodes_at_level_start = nodes_visited;
         let next_modulus = modulus
             .checked_mul(p)
             .ok_or(LiftError::PrecisionOverflow)?;
@@ -244,8 +245,7 @@ pub fn solve_congruence(
             maximum_children = maximum_children.max(children_for_parent);
         }
 
-        let tested_digits = nodes_visited
-            - levels.iter().map(|entry: &LevelStats| entry.tested_digits).sum::<u64>();
+        let tested_digits = nodes_visited - nodes_at_level_start;
         levels.push(LevelStats {
             precision: level,
             parent_shards: frontier.len() as u64,
@@ -434,7 +434,7 @@ mod tests {
     #[test]
     fn resource_limits_never_return_a_misleading_partial_solution() {
         let result = solve_congruence(
-            &[1],
+            &[0, 0, 1],
             0,
             2,
             8,
