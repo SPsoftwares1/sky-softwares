@@ -176,17 +176,18 @@ def execute(request: dict[str, Any]) -> dict[str, Any]:
         left = parse_expression(request.get("left"))
         right = parse_expression(request.get("right"))
         difference = sp.simplify(left - right)
-        proven = difference == 0
+        candidate = difference == 0
         return {
             "ok": True,
             "operation": operation,
-            "status": "verified" if proven else "not_proven",
-            "equivalent": True if proven else None,
+            "status": "candidate_identity" if candidate else "not_proven",
+            "identity_candidate": candidate,
+            "equivalent": None,
             "difference": sp.sstr(difference, order="lex"),
             "explanation": (
-                "SymPy simplified the exact difference to zero."
-                if proven
-                else "The configured simplifier did not establish equivalence; this is not a proof of inequality."
+                "SymPy simplified the difference to zero. This is a candidate identity, not a domain-aware formal proof."
+                if candidate
+                else "The configured simplifier did not establish an identity; this is not a proof of inequality."
             ),
         }
 
