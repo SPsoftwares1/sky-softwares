@@ -39,7 +39,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     for _ in 0..iterations {
         let result = knowledge.infer(Limits {
             max_rounds: 4,
-            max_facts: rule_count + 2,
+            max_facts: rule_count.saturating_add(2),
         })?;
         derived_facts = black_box(result.facts.len());
         black_box(result.proof.len());
