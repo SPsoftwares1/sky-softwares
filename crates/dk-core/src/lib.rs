@@ -106,8 +106,8 @@ mod tests {
 
     #[test]
     fn deterministic_generated_vectors_match_reference_expectation() {
-        let left: Vec<u64> = (0..4096).map(|i| (i * 17 + 3) % 1009).collect();
-        let right: Vec<u64> = (0..4096).map(|i| (i * 29 + 7) % 1013).collect();
+        let left: Vec<u64> = (0..4096).map(|i| (i as u64 * 17 + 3) % 1009).collect();
+        let right: Vec<u64> = (0..4096).map(|i| (i as u64 * 29 + 7) % 1013).collect();
         let first = dot_u64_wrapping(&left, &right).unwrap();
         let second = dot_u64_wrapping(&left, &right).unwrap();
         assert_eq!(first, second);
