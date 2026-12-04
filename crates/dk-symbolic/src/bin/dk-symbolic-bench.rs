@@ -47,12 +47,14 @@ fn main() -> Result<(), Box<dyn Error>> {
     let elapsed = start.elapsed();
     let total_rules = rule_count.saturating_mul(iterations);
     let rules_per_second = total_rules as f64 / elapsed.as_secs_f64();
+    let premise_edges_per_second = total_rules.saturating_mul(2) as f64 / elapsed.as_secs_f64();
 
     println!("backend={}", if cfg!(feature = "zig-ffi") { "zig" } else { "rust" });
     println!("rules_per_inference={rule_count}");
     println!("iterations={iterations}");
     println!("derived_facts={derived_facts}");
     println!("elapsed_ms={:.3}", elapsed.as_secs_f64() * 1_000.0);
-    println!("rule_checks_per_second={rules_per_second:.0}");
+    println!("rule_activations_per_second={rules_per_second:.0}");
+    println!("premise_edges_per_second={premise_edges_per_second:.0}");
     Ok(())
 }
