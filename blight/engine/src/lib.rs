@@ -268,6 +268,15 @@ pub struct Ledger { path: PathBuf }
 impl Ledger {
     pub fn new(path: impl Into<PathBuf>) -> Self { Self { path: path.into() } }
 
+    fn ensure_parent(&self) -> Result<(), LedgerError> {
+        if let Some(parent) = self.path.parent() {
+            if !parent.as_os_str().is_empty() {
+                fs::create_dir_all(parent)?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn list(&self) -> Result<Vec<Opportunity>, LedgerError> {
         self.ensure_parent()?;
         let _lock = LedgerLock::acquire(&self.path)?;
@@ -310,9 +319,6 @@ impl Ledger {
     }
 
     fn append_locked(&self, item: &Opportunity) -> Result<(), LedgerError> {
-        if let Some(parent) = self.path.parent() {
-            if !parent.as_os_str().is_empty() { fs::create_dir_all(parent)?; }
-        }
         let mut file = OpenOptions::new().create(true).append(true).open(&self.path)?;
         serde_json::to_writer(&mut file, item)?;
         file.write_all(b"\n")?;
@@ -415,5 +421,17 @@ mod tests {
             deal.measured_revenue_cents = 50_000;
         }
         assert!(item.validate().is_err());
+    }
+
+    #[test]
+    fn creates_nested_ledger_parent_before_first_write() {
+        let path = temp_ledger().with_extension("nested/ledger.jsonl");
+        let ledger = Ledger::new(&path);
+        assert!(ledger.list().unwrap().is_empty());
+        let item = sample().into_opportunity().unwrap();
+        ledger.insert(item).unwrap();
+        assert_eq!(ledger.list().unwrap().len(), 1);
+        let parent = path.parent().unwrap();
+        let _ = fs::remove_dir_all(parent);
     }
 }
