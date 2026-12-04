@@ -302,7 +302,7 @@ fn main() -> ExitCode {
     if command == "null-core" {
         let raw: Vec<String> = arguments.collect();
         if raw.iter().any(|argument| argument == "--help") {
-            print!("Null-Byte Core options: --prime=2 --depth=8 --max-nodes=100000\\n");
+            print!("Null-Byte Core options: --prime=2 --depth=8 --max-nodes=100000\n");
             return ExitCode::SUCCESS;
         }
         return match run_null_core(raw) {
@@ -314,7 +314,7 @@ fn main() -> ExitCode {
         };
     }
     if command != "solve" {
-        eprintln!("unknown command: {command}\\n\\n{}", usage());
+        eprintln!("unknown command: {command}\n\n{}", usage());
         return ExitCode::from(2);
     }
 
