@@ -24,6 +24,12 @@ jobs:
           result=${PIPESTATUS[0]}
           cat /tmp/illidan-rust-tests.log >> "$GITHUB_STEP_SUMMARY"
           exit "$result"
+      - name: Smoke-test Dual-Glaive benchmark mode
+        working-directory: illidan/rust
+        run: cargo run --release --bin illidan -- solve --coeff=-5,1 --target=0 --prime=2 --precision=12 --compare-exhaustive=true
+      - name: Smoke-test Black Temple Judge trial
+        working-directory: illidan/rust
+        run: cargo run --release --bin illidan -- solve --trial=4 --mastery-verified=true --sequence=1,4,9,16 --max-sequence-degree=2
 
   zig:
     runs-on: ubuntu-latest
