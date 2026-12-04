@@ -30,6 +30,9 @@ jobs:
       - name: Smoke-test Black Temple Judge trial
         working-directory: illidan/rust
         run: cargo run --release --bin illidan -- solve --trial=4 --mastery-verified=true --sequence=1,4,9,16 --max-sequence-degree=2
+      - name: Smoke-test Null-Byte Core
+        working-directory: illidan/rust
+        run: cargo run --release --bin illidan -- null-core --prime=2 --depth=3 --max-nodes=15
 
   zig:
     runs-on: ubuntu-latest
