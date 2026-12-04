@@ -261,6 +261,8 @@ pub fn solve_congruence(
             CycleState::AscendEvaluate,
         );
 
+        next_frontier.sort_unstable();
+        next_shards.sort_unstable_by_key(|shard| shard.residue);
         frontier = next_frontier;
         modulus = next_modulus;
         final_shards = next_shards;
