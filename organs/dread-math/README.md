@@ -13,9 +13,11 @@ Requests are one JSON object per line:
 - `{"operation":"integrate","expression":"x**2","variable":"x"}`
 - `{"operation":"equivalent","left":"x+x","right":"2*x"}`
 
-The equivalence operation reports `verified` only when SymPy simplifies the
-exact difference to zero. Otherwise it reports `not_proven`; it does not
-misrepresent failure to prove equivalence as proof of inequality.
+The equivalence operation reports `candidate_identity` when SymPy simplifies
+the difference to zero. It never claims formal equivalence: domain restrictions
+and branch conditions can matter, and SymPy simplification is not a proof
+kernel. Otherwise it reports `not_proven`; failure to simplify is not proof of
+inequality. Lean or a domain-aware checker must provide any formal guarantee.
 
 ## Install and run
 
