@@ -6,6 +6,9 @@
 pub enum ArithmeticError {
     InvalidBase,
     NonPrimeBase,
+    EmptyPolynomial,
+    PrecisionOverflow,
+    DomainTooLarge,
 }
 
 pub fn is_prime(p: u64) -> bool {
@@ -42,6 +45,58 @@ pub fn distance(a: u64, b: u64, p: u64) -> Result<f64, ArithmeticError> {
     }
 }
 
+
+/// Counts p-adic defect orders of a polynomial on Z/p^precision Z.
+///
+/// Coefficients are in ascending degree order. The returned vector has
+/// precision + 1 buckets; the final bucket counts valuations >= precision.
+/// The finite domain is rejected when it exceeds max_domain.
+pub fn defect_spectrum(
+    coefficients: &[u64],
+    p: u64,
+    precision: u32,
+    max_domain: u64,
+) -> Result<Vec<u64>, ArithmeticError> {
+    if coefficients.is_empty() {
+        return Err(ArithmeticError::EmptyPolynomial);
+    }
+    if p < 2 {
+        return Err(ArithmeticError::InvalidBase);
+    }
+    if !is_prime(p) {
+        return Err(ArithmeticError::NonPrimeBase);
+    }
+
+    let mut modulus = 1_u64;
+    for _ in 0..precision {
+        modulus = modulus.checked_mul(p).ok_or(ArithmeticError::PrecisionOverflow)?;
+    }
+    if modulus > max_domain {
+        return Err(ArithmeticError::DomainTooLarge);
+    }
+
+    let mut spectrum = vec![0_u64; precision as usize + 1];
+    for x in 0..modulus {
+        let mut value = 0_u64;
+        for &coefficient in coefficients.iter().rev() {
+            value = ((value as u128 * x as u128 + (coefficient % modulus) as u128)
+                % modulus as u128) as u64;
+        }
+
+        let mut order = 0_u32;
+        let mut residue = value;
+        while order < precision && residue != 0 && residue % p == 0 {
+            residue /= p;
+            order += 1;
+        }
+        if residue == 0 {
+            order = precision;
+        }
+        spectrum[order as usize] += 1;
+    }
+    Ok(spectrum)
+}
+
 /// Returns the first p-adic defect digit of F(x) relative to target.
 pub fn defect_order<F>(x: u64, target: u64, p: u64, f: F) -> Result<Option<u32>, ArithmeticError>
 where F: FnOnce(u64) -> u64 {
@@ -71,6 +126,21 @@ mod tests {
         assert_eq!(distance(7, 15, 2), Ok(0.125));
         assert_eq!(distance(8, 8, 2), Ok(0.0));
         assert_eq!(distance(0, 1, 2), Ok(1.0));
+    }
+
+    #[test]
+    fn finite_igusa_spectrum_counts_polynomial_defect_shells() {
+        // f(x)=x^2 on residues modulo 8:
+        // four odd x have order 0, two have order 2, and two are >= 3.
+        assert_eq!(defect_spectrum(&[0, 0, 1], 2, 3, 64), Ok(vec![4, 0, 2, 2]));
+    }
+
+    #[test]
+    fn spectrum_rejects_unbounded_enumeration() {
+        assert_eq!(
+            defect_spectrum(&[1, 1], 2, 20, 1024),
+            Err(ArithmeticError::DomainTooLarge)
+        );
     }
 
     #[test]
