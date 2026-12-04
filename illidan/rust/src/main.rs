@@ -152,6 +152,9 @@ fn run(args: CliArgs) -> Result<(), String> {
         println!("candidate_space: {}", report.lifting.modulus);
         println!("baseline_polynomial_evaluations: {}", report.lifting.modulus);
         println!("dual_glaive_polynomial_evaluations: {}", report.lifting.polynomial_evaluations);
+        let evaluation_ratio = report.lifting.modulus as f64
+            / report.lifting.polynomial_evaluations.max(1) as f64;
+        println!("baseline_to_dual_glaive_evaluation_count_ratio: {evaluation_ratio:.3}x");
         println!("roots_match: {roots_match}");
         if !roots_match {
             return Err("Dual-Glaive roots differ from exhaustive reference".into());
