@@ -290,6 +290,7 @@ fn activate_rules(
     {
         use std::ptr;
 
+        #[link(name = "dk_zig_engine", kind = "static")]
         unsafe extern "C" {
             fn dk_activate_rules(
                 remaining: *mut usize,
