@@ -547,6 +547,7 @@ mod tests {
         assert_eq!(anti.missing, vec![1, 3]);
         assert_eq!(anti.unexpected, vec![4]);
     }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PatternPrediction {
@@ -783,6 +784,10 @@ pub fn muru_amplify(
 }
 
 
+#[cfg(test)]
+mod advanced_tests {
+    use super::*;
+
     #[test]
     fn akama_reconstructs_a_quadratic_sequence_from_differences() {
         let prediction = akama_predict(&[1, 4, 9, 16], 2).unwrap();
@@ -844,7 +849,7 @@ pub fn muru_amplify(
         assert_eq!(result.overcharge_budget, 80);
         assert_eq!(result.inversion_depth_bonus, 8);
     }
-
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct BlackTempleTrial<T> {
@@ -940,6 +945,10 @@ pub fn run_black_temple_trial<T: Clone>(
     })
 }
 
+
+#[cfg(test)]
+mod trial_tests {
+    use super::*;
 
     #[test]
     fn black_temple_trial_executes_kiljaeden_orders_and_raid_systems() {
