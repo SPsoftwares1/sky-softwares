@@ -73,8 +73,12 @@ impl NullByteTree {
         let capacity = usize::try_from(total_nodes).map_err(|_| NullCoreError::AllocationFailed)?;
         let mut nodes = Vec::new();
         nodes.try_reserve_exact(capacity).map_err(|_| NullCoreError::AllocationFailed)?;
+        let layer_count = usize::try_from(depth)
+            .ok()
+            .and_then(|value| value.checked_add(1))
+            .ok_or(NullCoreError::DepthOverflow)?;
         let mut layer_offsets = Vec::new();
-        layer_offsets.try_reserve_exact(depth as usize + 1).map_err(|_| NullCoreError::AllocationFailed)?;
+        layer_offsets.try_reserve_exact(layer_count).map_err(|_| NullCoreError::AllocationFailed)?;
 
         nodes.push(NullByteNode {
             id: 0, parent_id: None, digit: 0, depth: 0,
@@ -156,7 +160,8 @@ impl NullByteTree {
             }
         }
 
-        let start = *self.layer_offsets.get(self.depth as usize).ok_or(NullCoreError::InvalidLineage)?;
+        let leaf_layer = usize::try_from(self.depth).map_err(|_| NullCoreError::InvalidLineage)?;
+        let start = *self.layer_offsets.get(leaf_layer).ok_or(NullCoreError::InvalidLineage)?;
         Ok(self.nodes[start..].iter().map(|node| node.residue).collect())
     }
 }
@@ -213,6 +218,11 @@ mod tests {
     #[test]
     fn expansion_is_bounded_before_allocation() {
         assert_eq!(NullByteTree::expand(2, 10, 100), Err(NullCoreError::NodeBudgetExceeded));
+    }
+
+    #[test]
+    fn arithmetic_overflow_is_rejected_before_allocation() {
+        assert_eq!(NullByteTree::expand(2, 64, u64::MAX), Err(NullCoreError::DepthOverflow));
     }
 
     #[test]
