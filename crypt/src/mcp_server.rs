@@ -145,6 +145,31 @@ fn run_egglog(program: &str) -> Result<String, String> {
     }
 }
 
+fn run_symbolic_verify(args: &Value) -> Result<String, String> {
+    let py = env::var("DK_DREAD_MATH_PY")
+        .unwrap_or_else(|_| "/home/skypowell/projects/dk/.venv-dread-math/bin/python".into());
+    let src_dir = env::var("DK_DREAD_MATH_SRC")
+        .unwrap_or_else(|_| "/home/skypowell/projects/dk/organs/dread-math/src".into());
+    let mut child = Command::new(&py)
+        .env("PYTHONPATH", &src_dir)
+        .args(["-m", "dread_math.cli"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("Failed to spawn dread-math: {e}"))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        use std::io::Write;
+        writeln!(stdin, "{}", args.to_string()).map_err(|e| e.to_string())?;
+    }
+    let out = child.wait_with_output().map_err(|e| e.to_string())?;
+    if out.status.success() {
+        Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+    } else {
+        Err(String::from_utf8_lossy(&out.stderr).to_string())
+    }
+}
+
 pub fn serve<F>(bind_addr: &str, ledger_path: &Path, mut on_paid: F) -> Result<(), String>
 where
     F: FnMut(&Path, &str) -> Result<String, String>,
@@ -160,6 +185,11 @@ where
     for mut req in server.incoming_requests() {
         let method = req.method().clone();
         let url = req.url().to_string();
+
+        if method == Method::Get && url == "/health" {
+            let _ = req.respond(json_response(200, json!({"status": "ok", "tools": ["egglog_rewrite", "symbolic_verify"]})));
+            continue;
+        }
 
         if method == Method::Get && url == "/llms.txt" {
             let txt = format!(
@@ -272,6 +302,20 @@ where
                                     },
                                     "required": ["program"]
                                 }
+                            }, {
+                                "name": "symbolic_verify",
+                                "description": "Deterministic symbolic math verification (simplify, differentiate, integrate, equivalent) via dread-math/SymPy.",
+                                "inputSchema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "operation": { "type": "string", "enum": ["simplify", "differentiate", "integrate", "equivalent"] },
+                                        "expression": { "type": "string" },
+                                        "variable": { "type": "string" },
+                                        "left": { "type": "string" },
+                                        "right": { "type": "string" }
+                                    },
+                                    "required": ["operation"]
+                                }
                             }]
                         }
                     }),
@@ -300,10 +344,15 @@ where
                     continue;
                 }
 
-                let program = rpc["params"]["arguments"]["program"]
-                    .as_str()
-                    .unwrap_or("");
-                match run_egglog(program) {
+                let tool_name = rpc["params"]["name"].as_str().unwrap_or("egglog_rewrite");
+                let args = &rpc["params"]["arguments"];
+                let res = if tool_name == "symbolic_verify" {
+                    run_symbolic_verify(args)
+                } else {
+                    let program = args["program"].as_str().unwrap_or("");
+                    run_egglog(program)
+                };
+                match res {
                     Ok(output) => {
                         let _ = req.respond(json_response(
                             200,
