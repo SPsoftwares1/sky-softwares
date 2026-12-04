@@ -98,7 +98,7 @@ class _ExpressionParser(ast.NodeVisitor):
         if isinstance(node.op, ast.Div):
             return left / right
         if isinstance(node.op, ast.Pow):
-            if right.is_Integer and abs(int(right)) > MAX_INTEGER_EXPONENT:
+            if isinstance(right, sp.Integer) and abs(int(right)) > MAX_INTEGER_EXPONENT:
                 raise ExpressionError("integer exponent exceeds the configured limit")
             return left**right
         raise ExpressionError("binary operator is not supported")
