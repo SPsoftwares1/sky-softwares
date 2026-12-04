@@ -18,7 +18,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Test Rust kernel
         working-directory: illidan/rust
-        run: cargo test --all-targets
+        run: |
+          set +e
+          cargo test --all-targets 2>&1 | tee /tmp/illidan-rust-tests.log
+          result=${PIPESTATUS[0]}
+          cat /tmp/illidan-rust-tests.log >> "$GITHUB_STEP_SUMMARY"
+          exit "$result"
 
   zig:
     runs-on: ubuntu-latest
