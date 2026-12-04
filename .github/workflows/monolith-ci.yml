@@ -1,0 +1,29 @@
+name: Monolith Ontology CI
+
+on:
+  pull_request:
+    paths:
+      - "monolith/**"
+      - ".github/workflows/monolith-ci.yml"
+  push:
+    branches:
+      - "feat/monolith-ontology-cpp001"
+    paths:
+      - "monolith/**"
+      - ".github/workflows/monolith-ci.yml"
+
+jobs:
+  cpp23-ontology:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ libsqlite3-dev nlohmann-json3-dev
+      - name: Configure
+        run: cmake -S monolith -B build/monolith -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build/monolith --parallel 2
+      - name: Test
+        run: ctest --test-dir build/monolith --output-on-failure
