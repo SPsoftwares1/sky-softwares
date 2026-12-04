@@ -1,5 +1,7 @@
 //! End-to-end Illidan execution: finite p-adic lifting followed by the Black Temple raid.
 use crate::lifting::{solve_congruence, LiftConfig, LiftError, LiftReport};
+use std::collections::BTreeSet;
+
 use crate::raid::{
     run_black_temple_trial, BlackTempleReport, BlackTempleTrial, BranchOption,
     DependencyShard, EscalationPolicy, OverchargePolicy, RaidError, SignalShard, MuruPolicy,
@@ -96,11 +98,21 @@ pub fn execute(config: IllidanConfig) -> Result<IllidanReport, IllidanError> {
         })
         .collect();
 
-    let dependencies = shards
+    let root_ids: BTreeSet<u64> = lifting.roots.iter().copied().collect();
+    let dependencies = lifting
+        .shards
         .iter()
-        .map(|shard| DependencyShard {
-            id: shard.id,
-            dependencies: Vec::new(),
+        .map(|shard| {
+            let parent_is_verified_root = shard.parent_residue != shard.residue
+                && root_ids.contains(&shard.parent_residue);
+            DependencyShard {
+                id: shard.residue,
+                dependencies: if parent_is_verified_root {
+                    vec![shard.parent_residue]
+                } else {
+                    Vec::new()
+                },
+            }
         })
         .collect();
 
@@ -194,6 +206,29 @@ mod tests {
         assert_eq!(report.raid.dependency_order, vec![5]);
         assert_eq!(report.raid.anti_features.unexpected, vec![6]);
         assert_eq!(report.raid.sequence_prediction.unwrap().next_value, 25);
+    }
+
+    #[test]
+    fn singular_root_families_preserve_verified_parent_dependencies() {
+        let config = IllidanConfig {
+            coefficients: vec![0, 0, 1],
+            target: 0,
+            prime: 2,
+            precision: 6,
+            lift: LiftConfig {
+                max_nodes: 10_000,
+                max_candidates: 128,
+            },
+            trial: 3,
+            global_budget: 1_000,
+            per_shard_cap: 100,
+            branch_budget: 100,
+            ..IllidanConfig::default()
+        };
+
+        let report = execute(config).unwrap();
+        assert_eq!(report.lifting.roots, vec![0, 8, 16, 24, 32, 40, 48, 56]);
+        assert_eq!(report.raid.dependency_order, report.lifting.roots);
     }
 
     #[test]
