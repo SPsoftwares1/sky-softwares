@@ -108,7 +108,15 @@ bool JsonlLedger::append(const Mission& mission, const std::string& event,
         << "\",\"goal\":\"" << json_escape(mission.goal())
         << "\",\"event\":\"" << json_escape(event)
         << "\",\"status\":\"" << to_string(mission.status())
-        << "\",\"detail\":\"" << json_escape(detail) << "\"}\n";
+        << "\",\"detail\":\"" << json_escape(detail) << "\",\"evidence\":[";
+    for (std::size_t i = 0; i < mission.evidence().size(); ++i) {
+        const auto& item = mission.evidence()[i];
+        if (i != 0) out << ',';
+        out << "{\"kind\":\"" << json_escape(item.kind)
+            << "\",\"description\":\"" << json_escape(item.description)
+            << "\",\"source\":\"" << json_escape(item.source) << "\"}";
+    }
+    out << "]}\n";
     if (!out.good()) {
         if (error) *error = "failed while writing ledger";
         return false;
