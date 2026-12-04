@@ -16,7 +16,7 @@ fn usage() -> &'static str {
     "Illidan — Dual-Glaive finite p-adic congruence solver
 
 USAGE:
-  illidan solve --coeff C0,C1,... --target N --prime P --precision K [limits]
+  illidan solve --coeff=C0,C1,... --target=N --prime=P --precision=K [limits]
 
 COEFFICIENTS:
   Ascending degree order: C0 + C1*x + C2*x^2 + ...
