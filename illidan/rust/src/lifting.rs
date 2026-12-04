@@ -360,6 +360,52 @@ mod tests {
     }
 
     #[test]
+    fn lifting_matches_exhaustive_reference_across_small_polynomial_families() {
+        let polynomials: &[&[i128]] = &[
+            &[0, 1],
+            &[-1, 1],
+            &[1, 0, 1],
+            &[0, 0, 1],
+            &[2, -3, 1],
+        ];
+        let targets = [-2_i128, 0, 1, 5];
+
+        for prime in [2_u64, 3, 5] {
+            for precision in 0..=4 {
+                for coefficients in polynomials {
+                    for target in targets {
+                        let config = LiftConfig {
+                            max_nodes: 100_000,
+                            max_candidates: 100_000,
+                        };
+                        let lifted = solve_congruence(
+                            coefficients,
+                            target,
+                            prime,
+                            precision,
+                            config,
+                        )
+                        .unwrap();
+                        let exhaustive = exhaustive_roots(
+                            coefficients,
+                            target,
+                            prime,
+                            precision,
+                            100_000,
+                        )
+                        .unwrap();
+                        assert_eq!(
+                            lifted.roots,
+                            exhaustive,
+                            "prime={prime}, precision={precision}, coefficients={coefficients:?}, target={target}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn singular_roots_are_not_lost_by_derivative_assumptions() {
         let report = solve_congruence(
             &[0, 0, 1],
