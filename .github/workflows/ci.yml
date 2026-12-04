@@ -34,6 +34,10 @@ jobs:
         env:
           RUSTFLAGS: -L native=${{ github.workspace }}/target/native
         run: cargo test -p dk-core --features zig-ffi
+      - name: Test symbolic Rust to Zig parity
+        env:
+          RUSTFLAGS: -L native=${{ github.workspace }}/target/native
+        run: cargo test -p dk-symbolic --features zig-ffi
       - name: Run native kernel benchmark smoke test
         env:
           RUSTFLAGS: -L native=${{ github.workspace }}/target/native
@@ -49,7 +53,6 @@ jobs:
         run: cmake --build build --config Release
       - name: Run C++ benchmark smoke test
         run: ./build/dread_cpp_bench 256 10
-
 
   dread-math:
     runs-on: ubuntu-latest
