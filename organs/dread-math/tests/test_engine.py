@@ -22,10 +22,11 @@ class MathOrganTests(unittest.TestCase):
         result = execute({"operation": "integrate", "expression": "x**2", "variable": "x"})
         self.assertEqual(result["expression"], "x**3/3")
 
-    def test_equivalence_is_only_claimed_when_proven(self):
+    def test_simplifier_candidate_is_not_misreported_as_a_proof(self):
         result = execute({"operation": "equivalent", "left": "x + x", "right": "2*x"})
-        self.assertEqual(result["status"], "verified")
-        self.assertIs(result["equivalent"], True)
+        self.assertEqual(result["status"], "candidate_identity")
+        self.assertIs(result["identity_candidate"], True)
+        self.assertIsNone(result["equivalent"])
 
     def test_non_proof_is_not_reported_as_inequality(self):
         result = execute({"operation": "equivalent", "left": "sin(x)", "right": "x"})
