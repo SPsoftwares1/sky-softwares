@@ -20,7 +20,7 @@ Here t is trial number, d is inversion depth, and l is shard complexity. Invalid
 
 ## Gurtogg allocation
 
-Scores are integer weights. The allocator distributes the global budget proportionally, respects each shard's cap, uses deterministic largest-remainder tie-breaking, and assigns no resources to zero-score shards. It does not exceed either limit.
+Fel scores feed the PDF's overcharge function: omega(s,t) = clip(alpha * ln(1 + beta*s)^gamma * eta(t), 1, Bmax), with eta(t) = 1 + delta*min(t-1,Tcap). The starter values are alpha=1, beta=2, gamma=1.25, delta=0.35, Tcap=3, Bmax=12. The resulting integer weights feed Gurtogg's allocator, which distributes the global budget proportionally, respects each shard's cap, uses deterministic largest-remainder tie-breaking, and assigns no resources to zero-score shards. It does not exceed either limit.
 
 ## Teron validation
 
