@@ -1,29 +1,39 @@
 # Illidan
 
-Illidan is a mathematical computing experiment implemented in Rust and Zig. Its first subject is inversion-first search over p-adic defect shells.
+Illidan is a mathematical computing and symbolic-reasoning research system. Warcraft terminology is the project's naming language; the implementation is inspectable mathematics and software.
 
-The first kernel implements p-adic valuation and distance over finite machine integers. It then provides the primitive needed to ask whether searching the first point of failure in a congruence tower can expose structure that ordinary forward enumeration misses.
+The original design document supplies the research questions and terminology. Formal claims are separated from hypotheses, and every implemented operator has tests and reproducible experiments.
 
-See [the mathematical foundation](math/FOUNDATION.md).
+## Python Ezreal, Illidan, and RingCore
 
-## Run
+Python Ezreal is the lightweight iteration path: prototype an idea, generate examples, inspect data, and validate a proposed equation. Illidan is the hard path: formalize the equation, build exact computational machinery, reject unsupported cases, and verify results. Python prototypes are inputs to Illidan, not replacements for its mathematical kernel.
 
-Rust:
-```sh
-cd illidan/rust
-cargo test
-```
+Illidan is designed to work alongside RingCore. It does not replace RingCore or claim that its proposed operators outperform conventional methods without benchmark evidence.
 
-Zig:
-```sh
-cd illidan/zig
-zig test src/root.zig
-```
+## Implemented components
 
-## Current implementation
+- Rust math kernel: validated prime-base valuation, p-adic distance, defect order, and finite defect-spectrum counting.
+- Zig numeric kernel: allocation-free 2-adic valuation and distance with C ABI exports.
+- Zig symbolic kernel: typed integer expression trees, exact linearization, inversion, candidate reconstruction, and explicit rejection of unsupported expressions.
+- Research specification: p-adic defect shells and the finite local-zeta connection, distinguishing established mathematics from Illidan hypotheses.
 
-- Rust: validated prime-base valuation, p-adic distance, and defect-order primitive.
-- Zig: allocation-free 2-adic valuation and distance exported through a C ABI.
-- Tests: divisibility, exact equality, non-prime rejection, and low-bit behavior.
+## Dual-Glaive cycle
 
-This is a finite-width prototype, not an implementation of the complete p-adic field. No novelty or performance advantage is claimed until proved or benchmarked.
+1. Left Glaive — reduction: derive a compact symbolic form and candidate.
+2. Right Glaive — reconstruction: evaluate the candidate against the original expression.
+3. Kil'jaeden gate — adversarial validation: reject nonlinear, ambiguous, non-integral, unknown-variable, and overflow cases.
+4. Black Temple — evaluation: compare correctness, node counts, and runtime against a baseline before claiming an advantage.
+
+The first symbolic kernel handles integer linear expressions in one variable. Unsupported mathematics returns an error instead of a guessed answer.
+
+## Build and test
+
+Rust: cd illidan/rust && cargo test --all-targets
+
+Zig 0.13.0: cd illidan/zig && zig test src/root.zig
+
+## Research status
+
+The p-adic valuation, p-adic metric, congruence lifting, and local zeta connection are established mathematics. The Illidan hypothesis is that inversion-first traversal and symbolic reduction may expose useful structure or reduce work on selected problems. That is unproven until measured against forward enumeration and standard symbolic methods.
+
+No claim is made that Illidan is a general AI, a novel branch of mathematics, or faster than established solvers.
