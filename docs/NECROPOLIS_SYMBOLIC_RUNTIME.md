@@ -1,17 +1,17 @@
 # Necropolis Symbolic Runtime
 
-Necropolis is the policy and reasoning control plane for Death Knight. Its first executable reasoning substrate is the `dk-symbolic` Rust crate, with an optional Zig batch-matching kernel.
+Necropolis is the policy and reasoning control plane for Death Knight. Its first executable reasoning substrate is the `dk-symbolic` Rust crate, with an optional Zig agenda-propagation kernel.
 
 ## Runtime boundary
 
 1. A model or operator proposes a structured task.
 2. Trusted Rust adapters validate and ground the proposal into typed facts.
 3. The symbolic engine derives permitted states from positive Horn rules.
-4. Necropolis checks the derived permit and the task's concrete capability/argument schema.
-5. The scheduler executes only an explicitly authorized task.
-6. The runtime records the input facts, rule-set version, proof trace, and execution result.
+4. Necropolis checks the derived permit and the task's concrete capability and argument schema.
+5. Grave Scheduler executes only an explicitly authorized task.
+6. The runtime records input facts, rule-set version, proof trace, and execution result.
 
-A model-generated string is never itself an authorization fact. Facts such as worker identity, capability registration, budget reservation, repository snapshot validation, and approval must originate from trusted runtime checks.
+A model-generated string is never itself an authorization fact. Worker identity, capability registration, budget reservation, repository snapshot validation, and approval must originate from trusted runtime checks.
 
 ## Current reasoning semantics
 
@@ -27,12 +27,15 @@ Negative policy must be handled by a trusted precondition layer before facts are
 
 ## Performance design
 
-- Interned atom IDs avoid repeated string comparisons during inference.
-- Known facts use a dense `u64` bitset.
-- Rule premises use sparse atom-ID lists, avoiding a rules-by-universe dense matrix.
-- The Zig kernel evaluates all rule bodies in a batch through one C ABI call per inference round.
+- Interned atom IDs remove repeated string comparisons from inference.
+- Rules are indexed by premise using compressed sparse row (CSR) adjacency.
+- A semi-naive agenda processes only rules touched by newly derived facts.
+- Per-rule counters process each premise edge once.
+- The Zig kernel updates counters and emits newly ready rules in a batch.
 - Rust owns memory, policy semantics, fixed-point control, limits, and proof construction.
-- The pure Rust matcher remains the correctness baseline and fallback.
+- The pure Rust agenda remains the correctness reference and fallback.
+
+The inference phase is O(A + R + E + F), where A is the number of atoms, R the rules, E the total number of unique rule-premise edges, and F the facts visited during inference. This excludes string interning, proof serialization, and output materialization.
 
 The benchmark executable reports rule checks per second for a fan-out workload:
 
