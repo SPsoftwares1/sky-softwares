@@ -27,9 +27,30 @@ Illidan is designed to work alongside RingCore. It does not replace RingCore or 
 
 The first symbolic kernel handles integer linear expressions in one variable. The Rust Dual-Glaive solver handles finite polynomial congruence lifting, including singular roots. Unsupported mathematics returns an error instead of a guessed answer.
 
+## Run the integrated engine
+
+The Rust CLI runs finite p-adic lifting and then sends the verified residue shards through the Black Temple systems.
+
+```sh
+cd illidan/rust
+cargo run --release --bin illidan -- solve \
+  --coeff=-5,1 --target=0 --prime=2 --precision=12
+```
+
+Add optional Black Temple inputs to exercise the mini-boss systems:
+
+```sh
+cargo run --release --bin illidan -- solve \
+  --trial=4 --mastery-verified=true \
+  --expect-features=1,2 --observed-features=2,3 \
+  --sequence=1,4,9,16 --max-sequence-degree=2
+```
+
+The Judge-stage flag is an explicit caller-supplied integration input, not an authenticated mastery credential. Akama's sequence result is a candidate extrapolation, not proof of the generating rule. Shard scores are scheduling weights, not correctness probabilities.
+
 ## Build and test
 
-Rust: cd illidan/rust && cargo test --all-targets
+Rust: cd illidan/rust && cargo fmt --check && cargo test --all-targets
 
 Zig 0.13.0: cd illidan/zig && zig test src/root.zig
 
