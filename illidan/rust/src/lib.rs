@@ -2,6 +2,7 @@
 //!
 //! None from valuation represents v_p(0) = +infinity.
 
+pub mod engine;
 pub mod lifting;
 pub mod raid;
 
