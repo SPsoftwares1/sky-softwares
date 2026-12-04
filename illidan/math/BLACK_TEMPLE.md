@@ -41,7 +41,7 @@ cd illidan/rust
 cargo test --all-targets
 ```
 
-These are the first five deterministic raid components. Akama sequence reconstruction, Illidari Council multi-path optimization, and M'uru cross-subsystem amplification are not represented as implemented yet.
+The `run_black_temple_trial` entry point composes the components into one deterministic trial: Kil'jaeden threat profile and directives, Gurtogg budget allocation, Teron verification, Reliquary ordering, Mother Shahraz anti-features, Illidari Council path selection, optional Akama prediction, and M'uru amplification. At Judge stage, the trial fails with `MasteryGateFailed` unless the caller supplies a successful external mastery-verification result. The boolean is an integration boundary, not a cryptographic credential system.
 ## Additional raid components
 
 | Raid component | Computational role | Implementation |
