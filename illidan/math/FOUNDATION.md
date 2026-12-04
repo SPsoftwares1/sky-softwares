@@ -75,3 +75,30 @@ and from the maps and constraints defined over it.
 ## Scope
 
 The first kernel implements finite-width valuations and distances. It does not claim to implement an infinite p-adic field, a new branch of mathematics, or a superintelligence. Those claims require definitions and proofs beyond this prototype.
+
+## Defect spectrum and local zeta approximation
+
+For a polynomial f and precision N, count residues by their first failed congruence digit:
+
+\[
+c_k=\#\{x\in\mathbb Z/p^N\mathbb Z:
+\min(v_p(f(x)),N)=k\},\quad 0\le k\le N.
+\]
+
+The finite defect-spectrum polynomial is
+
+\[
+Z_{f,p,N}(T)=p^{-N}\sum_{x=0}^{p^N-1}
+T^{\min(v_p(f(x)),N)}
+=\sum_{k=0}^{N}\frac{c_k}{p^N}T^k.
+\]
+
+The coefficients form a probability distribution over defect depth. As precision grows, these finite sums approximate the p-adic integral
+
+\[
+Z_{f,p}(T)=\int_{\mathbb Z_p}T^{v_p(f(x))}\,d\mu(x),
+\]
+
+which is a form of the Igusa local zeta function (with T=p^{-s}). This is established mathematics, not a new invention by Illidan.
+
+The Illidan research question is computational: can defect-shell traversal and residue lifting calculate these distributions more efficiently than direct enumeration, especially near singular roots where naive assumptions about uniform lifting fail?
