@@ -1,9 +1,8 @@
 //! Bounded propositional Horn-clause inference for Death Knight.
 //!
-//! The Rust implementation is the correctness reference. With the
-//! `zig-ffi` feature, rule-body subset matching is delegated to the Zig
-//! batch kernel. The language is intentionally propositional: callers map
-//! structured domain objects to stable atom names before inference.
+//! Rust owns symbols, rule semantics, fixed-point evaluation, limits, and
+//! proof construction. The optional Zig backend batch-checks sparse rule
+//! premises against a dense fact bitset.
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
@@ -26,9 +25,7 @@ impl fmt::Display for EngineError {
             Self::DuplicateRuleName(name) => write!(f, "duplicate rule name: {name}"),
             Self::ZeroRoundLimit => write!(f, "max_rounds must be greater than zero"),
             Self::ZeroFactLimit => write!(f, "max_facts must be greater than zero"),
-            Self::FactLimitExceeded { limit } => {
-                write!(f, "inference exceeded the fact limit of {limit}")
-            }
+            Self::FactLimitExceeded { limit } => write!(f, "inference exceeded fact limit {limit}"),
             Self::RoundLimitExceeded { limit } => {
                 write!(f, "inference did not converge within {limit} rounds")
             }
@@ -114,8 +111,8 @@ impl KnowledgeBase {
 
     /// Add a propositional Horn rule: body[0] AND ... AND body[n] => head.
     ///
-    /// Rule and atom names are opaque identifiers; the engine does not parse
-    /// natural language or assign semantics to names.
+    /// Atom names are opaque identifiers. This engine does not parse natural
+    /// language or assign application semantics to names.
     pub fn add_rule(
         &mut self,
         name: &str,
@@ -125,12 +122,13 @@ impl KnowledgeBase {
         if body.is_empty() {
             return Err(EngineError::EmptyRuleBody);
         }
-        if !self.rule_names.insert(name.to_owned()) {
+        if self.rule_names.contains(name) {
             return Err(EngineError::DuplicateRuleName(name.to_owned()));
         }
 
         let body_ids = body.iter().map(|atom| self.intern(atom)).collect();
         let head_id = self.intern(head);
+        self.rule_names.insert(name.to_owned());
         self.rules.push(Rule {
             name: name.to_owned(),
             body: body_ids,
@@ -139,11 +137,10 @@ impl KnowledgeBase {
         Ok(())
     }
 
-    /// Compute the least fixed point of the positive Horn rule set.
+    /// Compute the least fixed point of a positive Horn rule set.
     ///
-    /// Each round evaluates every rule against the same fact snapshot, then
-    /// adds all newly derivable heads. This makes each round deterministic
-    /// and allows the Zig kernel to evaluate rule masks in batches.
+    /// All rules in a round observe the same fact snapshot. New conclusions
+    /// become visible in the next round, giving deterministic round semantics.
     pub fn infer(&self, limits: Limits) -> Result<InferenceResult, EngineError> {
         if limits.max_rounds == 0 {
             return Err(EngineError::ZeroRoundLimit);
@@ -163,12 +160,12 @@ impl KnowledgeBase {
             set_bit(&mut facts, id);
         }
 
-        let mut masks = vec![0_u64; self.rules.len() * word_count];
-        for (rule_index, rule) in self.rules.iter().enumerate() {
-            let offset = rule_index * word_count;
-            for &atom in &rule.body {
-                masks[offset + atom / 64] |= 1_u64 << (atom % 64);
-            }
+        let mut offsets = Vec::with_capacity(self.rules.len() + 1);
+        let mut premise_ids = Vec::new();
+        offsets.push(0_usize);
+        for rule in &self.rules {
+            premise_ids.extend_from_slice(&rule.body);
+            offsets.push(premise_ids.len());
         }
 
         let mut proof = Vec::new();
@@ -179,17 +176,21 @@ impl KnowledgeBase {
             if self.rules.is_empty() {
                 break;
             }
-            let matches = match_rules(&facts, &masks, self.rules.len(), word_count)?;
+            let matches = match_rules(
+                &facts,
+                &offsets,
+                &premise_ids,
+                self.rules.len(),
+            )?;
 
             let mut pending = Vec::new();
+            let mut pending_heads = HashSet::new();
             for (index, matched) in matches.into_iter().enumerate() {
                 if matched == 0 {
                     continue;
                 }
                 let rule = &self.rules[index];
-                if !has_bit(&facts, rule.head)
-                    && !pending.iter().any(|(head, _): &(usize, usize)| *head == rule.head)
-                {
+                if !has_bit(&facts, rule.head) && pending_heads.insert(rule.head) {
                     pending.push((rule.head, index));
                 }
             }
@@ -254,32 +255,39 @@ fn has_bit(bits: &[u64], id: usize) -> bool {
 #[cfg(feature = "zig-ffi")]
 fn match_rules(
     facts: &[u64],
-    masks: &[u64],
+    offsets: &[usize],
+    premise_ids: &[usize],
     rule_count: usize,
-    word_count: usize,
 ) -> Result<Vec<u8>, EngineError> {
     use std::ptr;
 
     unsafe extern "C" {
         fn dk_match_rules(
             facts: *const u64,
-            masks: *const u64,
+            fact_word_count: usize,
+            rule_offsets: *const usize,
+            premise_ids: *const usize,
+            premise_count: usize,
             rule_count: usize,
-            words_per_rule: usize,
             matches: *mut u8,
         ) -> i32;
     }
 
     let mut matches = vec![0_u8; rule_count];
-    // SAFETY: Rust owns all buffers for the duration of the call. The Zig
-    // function reads facts and masks within their declared lengths and writes
-    // exactly rule_count output bytes.
+    // SAFETY: all buffers remain alive for the call. Their lengths are
+    // supplied explicitly and offsets were built from Rust-owned rule bodies.
     let status = unsafe {
         dk_match_rules(
             if facts.is_empty() { ptr::null() } else { facts.as_ptr() },
-            if masks.is_empty() { ptr::null() } else { masks.as_ptr() },
+            facts.len(),
+            offsets.as_ptr(),
+            if premise_ids.is_empty() {
+                ptr::null()
+            } else {
+                premise_ids.as_ptr()
+            },
+            premise_ids.len(),
             rule_count,
-            word_count,
             if matches.is_empty() {
                 ptr::null_mut()
             } else {
@@ -294,23 +302,18 @@ fn match_rules(
     }
 }
 
-#[cfg(not(feature = = "zig-ffi"))]
+#[cfg(not(feature = "zig-ffi"))]
 fn match_rules(
     facts: &[u64],
-    masks: &[u64],
+    offsets: &[usize],
+    premise_ids: &[usize],
     rule_count: usize,
-    word_count: usize,
 ) -> Result<Vec<u8>, EngineError> {
     let mut matches = vec![0_u8; rule_count];
     for (rule_index, result) in matches.iter_mut().enumerate() {
-        let offset = rule_index * word_count;
-        let required = &masks[offset..offset + word_count];
-        *result = u8::from(
-            facts
-                .iter()
-                .zip(required)
-                .all(|(known, needed)| known & needed == *needed),
-        );
+        let start = offsets[rule_index];
+        let end = offsets[rule_index + 1];
+        *result = u8::from(premise_ids[start..end].iter().all(|&id| has_bit(facts, id)));
     }
     Ok(matches)
 }
@@ -339,8 +342,8 @@ mod tests {
         .unwrap();
 
         let result = kb.infer(Limits::default()).unwrap();
-        assert!(result.facts.contains(&"task_valid".to_owned()));
-        assert!(result.facts.contains(&"execution_permitted".to_owned()));
+        assert!(result.facts.iter().any(|fact| fact == "task_valid"));
+        assert!(result.facts.iter().any(|fact| fact == "execution_permitted"));
         assert_eq!(result.proof.len(), 2);
         assert_eq!(result.proof[0].round, 1);
         assert_eq!(result.proof[1].round, 2);
