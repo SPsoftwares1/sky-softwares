@@ -186,6 +186,11 @@ where
         let method = req.method().clone();
         let url = req.url().to_string();
 
+        if method == Method::Get && url == "/.well-known/mcp.json" {
+            let _ = req.respond(json_response(200, json!({"name":"dk-symbolic-mcp","version":"0.2.0","endpoint":"https://8-229-223-238.sslip.io/mcp","tools":["egglog_rewrite","symbolic_verify"],"pricing":{"pack_100":"https://buy.stripe.com/5kQ6oH4F24Gv0dq10h6EU00","pack_1000":"https://buy.stripe.com/00w28r0oM4Gv2ly5gx6EU01","dedicated_node_monthly":"https://buy.stripe.com/5kQ28r7Re3CrbW8cIZ6EU02"}})));
+            continue;
+        }
+
         if method == Method::Get && url == "/health" {
             let _ = req.respond(json_response(200, json!({"status": "ok", "tools": ["egglog_rewrite", "symbolic_verify"]})));
             continue;
@@ -282,6 +287,11 @@ where
                         }
                     }),
                 ));
+                continue;
+            }
+
+            if rpc_method == "notifications/initialized" || rpc_method.starts_with("notifications/") {
+                let _ = req.respond(Response::empty(202));
                 continue;
             }
 
