@@ -425,7 +425,8 @@ mod tests {
 
     #[test]
     fn creates_nested_ledger_parent_before_first_write() {
-        let path = temp_ledger().with_extension("nested/ledger.jsonl");
+        let parent = temp_ledger().with_extension("nested");
+        let path = parent.join("ledger.jsonl");
         let ledger = Ledger::new(&path);
         assert!(ledger.list().unwrap().is_empty());
         let item = sample().into_opportunity().unwrap();
