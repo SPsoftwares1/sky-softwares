@@ -90,6 +90,20 @@ These are **venture-scale hypotheses**, not revenue forecasts or promises. Each 
 
 **Long-term domains:** Robotics, edge AI devices, industrial equipment, specialized compute modules, and Neptune/Poseidon research. This is a longer-horizon R&D line, not the first cash-flow wedge.
 
+### 5. Zeus Exchange — escrow and settlement for machine work
+
+**What it does:** A marketplace where a company publishes a machine-readable intent contract, qualified agents or specialist services propose execution plans, and work is paid for only when the agreed acceptance evidence is delivered.
+
+**The transaction:** buyer intent → scoped contract → worker/agent selection → budget escrow → bounded execution → independent verification → approval/dispute → settlement.
+
+**Why it could become unusually large:** If agent work becomes a meaningful share of digital labor, businesses will need a neutral way to define tasks, grant authority, compare providers, measure outcomes, and settle payment. Zeus could become the transaction protocol and trust layer for that market rather than owning every worker.
+
+**Differentiator:** the unit of exchange is not a token or API call. It is a mission with explicit preconditions, allowed actions, acceptance tests, provenance, and a receipt. Providers compete on verified outcomes, price, latency, and reliability.
+
+**Hard problems:** acceptance criteria are difficult to standardize; verification can be subjective; disputes and fraud require governance; escrow and payouts introduce payment, tax, and regulatory obligations; marketplace liquidity is a cold-start problem.
+
+**First wedge:** do not launch an open marketplace. First operate Zeus Foundry internally, then sell PCE to a small number of service providers, and only later allow approved providers to fulfill standardized mission types.
+
 ## Which one to build first
 
 **Choose Zeus PCE as the platform, and Zeus Foundry as its first internal customer.**
