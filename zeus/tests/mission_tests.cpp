@@ -27,8 +27,9 @@ int main() {
     std::ifstream in(path);
     std::string line;
     std::getline(in, line);
-    assert(line.find("\\\"mission_id\\\"") == std::string::npos);
+    assert(line.find("\"mission_id\"") != std::string::npos);
     assert(line.find("VERIFIED") != std::string::npos);
+    assert(line.find("unit test passed") != std::string::npos);
     std::filesystem::remove_all(path.parent_path());
     assert(zeus::json_escape("a\nb") == "a\\nb");
     return 0;
