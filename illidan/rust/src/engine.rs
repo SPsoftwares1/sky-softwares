@@ -142,12 +142,13 @@ pub fn execute(config: IllidanConfig) -> Result<IllidanReport, IllidanError> {
         config.muru,
         |residue| {
             // Independent reconstruction check against the original polynomial.
-            let modulus = lifting.modulus as i128;
-            let mut value = 0_i128;
+            let modulus = lifting.modulus as u128;
+            let mut value = 0_u128;
             for coefficient in config.coefficients.iter().rev() {
-                value = (value * (*residue as i128) + coefficient).rem_euclid(modulus);
+                let normalized = coefficient.rem_euclid(modulus as i128) as u128;
+                value = (value * (*residue as u128) + normalized) % modulus;
             }
-            value == config.target.rem_euclid(modulus)
+            value == config.target.rem_euclid(modulus as i128) as u128
         },
     )
     .map_err(IllidanError::Raid)?;
