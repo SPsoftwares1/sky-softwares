@@ -17,6 +17,7 @@ pub enum RaidError {
     InvalidPattern,
     InsufficientPatternEvidence,
     SearchStateLimitExceeded,
+    MasteryGateFailed,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -785,6 +786,8 @@ pub struct BlackTempleTrial<T> {
     pub branch_budget: u64,
     pub max_search_states: usize,
     pub active_subsystems: u32,
+    /// Caller-supplied result of the external Black Temple mastery check.
+    pub mastery_verified: bool,
     pub sequence: Option<Vec<i128>>,
     pub max_sequence_degree: u32,
 }
@@ -817,6 +820,9 @@ pub fn run_black_temple_trial<T: Clone>(
         trial.shard_complexity,
     )?;
     let trial_directives = directives(threat.stage).to_vec();
+    if threat.stage == EscalationStage::Judge && !trial.mastery_verified {
+        return Err(RaidError::MasteryGateFailed);
+    }
 
     let scores: Vec<(u64, u64)> = trial
         .shards
@@ -879,6 +885,7 @@ pub fn run_black_temple_trial<T: Clone>(
             branch_budget: 7,
             max_search_states: 32,
             active_subsystems: 7,
+            mastery_verified: true,
             sequence: Some(vec![1, 4, 9, 16]),
             max_sequence_degree: 2,
         };
@@ -901,6 +908,38 @@ pub fn run_black_temple_trial<T: Clone>(
         assert_eq!(report.branch_selection.total_score, 12);
         assert_eq!(report.sequence_prediction.unwrap().next_value, 25);
         assert_eq!(report.muru.inversion_depth_bonus, 7);
+    }
+
+
+    #[test]
+    fn kiljaeden_judge_stage_requires_mastery_verification() {
+        let trial = BlackTempleTrial {
+            trial: 4,
+            inversion_depth: 1,
+            shard_complexity: 1,
+            global_budget: 0,
+            per_shard_cap: 0,
+            shards: vec![],
+            dependencies: vec![],
+            expected_features: vec![],
+            observed_features: vec![],
+            branch_options: vec![],
+            branch_budget: 0,
+            max_search_states: 1,
+            active_subsystems: 0,
+            mastery_verified: false,
+            sequence: None,
+            max_sequence_degree: 0,
+        };
+        assert_eq!(
+            run_black_temple_trial(
+                trial,
+                EscalationPolicy::default(),
+                MuruPolicy::default(),
+                |_| true,
+            ),
+            Err(RaidError::MasteryGateFailed)
+        );
     }
 
 }
