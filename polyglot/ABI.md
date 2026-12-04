@@ -17,5 +17,11 @@ DK initially uses a narrow C ABI for cross-language interfaces, with ownership a
 - C++: scheduler, threading and performance-oriented work.
 - Zig: selected utilities and explicit memory-oriented helpers.
 
+## Implemented first boundary: DK Core 001
+
+`engines/zig/src/lib.zig` exports `dk_dot_u64_wrapping` using a C ABI. `crates/dk-core` validates Rust slice lengths, owns the input buffers, and calls the Zig function only when built with the `zig-ffi` feature. The interface uses fixed-width `u64` values, pointer + length, one output pointer and integer status codes. No allocator or language-specific container crosses the boundary.
+
+Build and test instructions: [DK Core Zig engine](../engines/zig/README.md).
+
 ## Status
-Boundary design document only. Integration code is not yet implemented.
+The first scalar kernel boundary is implemented. Versioned general-purpose structs, byte-buffer protocols and higher-level runtime interfaces remain future work.
