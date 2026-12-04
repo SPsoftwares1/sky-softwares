@@ -36,7 +36,7 @@ jobs:
         run: cargo test -p dk-core --features zig-ffi
       - name: Run native kernel benchmark smoke test
         env:
-          RUSTFLAGS: -L native=target/native
+          RUSTFLAGS: -L native=${{ github.workspace }}/target/native
         run: cargo run --release -p dk-core --features zig-ffi --bin dk-bench -- 256 10
 
   cpp:
