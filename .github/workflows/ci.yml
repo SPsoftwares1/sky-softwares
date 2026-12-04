@@ -12,10 +12,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Test Crypt
-        run: cargo test --manifest-path crypt/Cargo.toml
+      - name: Test Rust workspace
+        run: cargo test --workspace
       - name: Run Rust benchmark smoke test
         run: cargo run --release --manifest-path benchmark/rust/Cargo.toml -- 256 10
+
+  zig:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.14.1
+      - name: Test Zig kernel
+        run: zig test engines/zig/src/lib.zig
+      - name: Build Zig static library
+        run: |
+          mkdir -p target/native
+          zig build-lib engines/zig/src/lib.zig -O ReleaseFast -static -femit-bin=target/native/libdk_zig_engine.a
+      - name: Test Rust to Zig FFI parity
+        env:
+          RUSTFLAGS: -L native=target/native
+        run: cargo test -p dk-core --features zig-ffi
+      - name: Run native kernel benchmark smoke test
+        env:
+          RUSTFLAGS: -L native=target/native
+        run: cargo run --release -p dk-core --features zig-ffi --bin dk-bench -- 256 10
 
   cpp:
     runs-on: ubuntu-latest
