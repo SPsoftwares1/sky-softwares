@@ -1,0 +1,46 @@
+name: Illidan Math Kernel
+
+on:
+  push:
+    paths:
+      - "illidan/**"
+      - ".github/workflows/illidan.yml"
+  pull_request:
+    paths:
+      - "illidan/**"
+      - ".github/workflows/illidan.yml"
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test Rust kernel
+        working-directory: illidan/rust
+        run: |
+          set +e
+          cargo test --all-targets 2>&1 | tee /tmp/illidan-rust-tests.log
+          result=${PIPESTATUS[0]}
+          cat /tmp/illidan-rust-tests.log >> "$GITHUB_STEP_SUMMARY"
+          exit "$result"
+      - name: Smoke-test Dual-Glaive benchmark mode
+        working-directory: illidan/rust
+        run: cargo run --release --bin illidan -- solve --coeff=-5,1 --target=0 --prime=2 --precision=12 --compare-exhaustive=true
+      - name: Smoke-test Black Temple Judge trial
+        working-directory: illidan/rust
+        run: cargo run --release --bin illidan -- solve --trial=4 --mastery-verified=true --sequence=1,4,9,16 --max-sequence-degree=2
+      - name: Smoke-test Null-Byte Core
+        working-directory: illidan/rust
+        run: cargo run --release --bin illidan -- null-core --prime=2 --depth=3 --max-nodes=15
+
+  zig:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.13.0
+      - name: Test Zig numeric and symbolic kernels
+        working-directory: illidan/zig
+        run: zig test src/root.zig
