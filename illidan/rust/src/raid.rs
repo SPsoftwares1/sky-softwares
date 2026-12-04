@@ -1006,7 +1006,7 @@ mod trial_tests {
 
         assert_eq!(report.threat.stage, EscalationStage::Judge);
         assert_eq!(report.threat.inversion_depth, 10);
-        assert!(report.threat.difficulty > 0.0);
+        assert!((report.threat.difficulty - 49.2).abs() < 1.0e-10);
         assert_eq!(
             report.resource_allocations.iter().map(|entry| entry.allocated).sum::<u64>(),
             16
@@ -1022,6 +1022,53 @@ mod trial_tests {
         assert_eq!(report.muru.inversion_depth_bonus, 7);
     }
 
+
+    #[test]
+    fn muru_rejects_inversion_depth_and_budget_overflow() {
+        let make_trial = || BlackTempleTrial {
+            trial: 1,
+            inversion_depth: 0,
+            shard_complexity: 0,
+            global_budget: 0,
+            per_shard_cap: 0,
+            overcharge_policy: OverchargePolicy::default(),
+            shards: Vec::<SignalShard<u8>>::new(),
+            dependencies: Vec::new(),
+            expected_features: Vec::new(),
+            observed_features: Vec::new(),
+            branch_options: Vec::new(),
+            branch_budget: 0,
+            max_search_states: 1,
+            active_subsystems: 1,
+            mastery_verified: false,
+            sequence: None,
+            max_sequence_degree: 0,
+        };
+
+        let mut depth_overflow = make_trial();
+        depth_overflow.inversion_depth = u32::MAX;
+        assert_eq!(
+            run_black_temple_trial(
+                depth_overflow,
+                EscalationPolicy::default(),
+                MuruPolicy::default(),
+                |_| true,
+            ),
+            Err(RaidError::ArithmeticOverflow)
+        );
+
+        let mut budget_overflow = make_trial();
+        budget_overflow.global_budget = u64::MAX;
+        assert_eq!(
+            run_black_temple_trial(
+                budget_overflow,
+                EscalationPolicy::default(),
+                MuruPolicy::default(),
+                |_| true,
+            ),
+            Err(RaidError::ArithmeticOverflow)
+        );
+    }
 
     #[test]
     fn kiljaeden_judge_stage_requires_mastery_verification() {
