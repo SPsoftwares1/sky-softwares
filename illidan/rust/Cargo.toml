@@ -10,3 +10,5 @@ name = "illidan_math"
 path = "src/lib.rs"
 
 [dependencies]
+
+[workspace]
