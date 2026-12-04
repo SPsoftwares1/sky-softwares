@@ -4,7 +4,7 @@
 //! System Raid Architecture (PDF pages 57–58) and Kil'jaeden escalation design
 //! (pages 47–56). Each component has a bounded, testable computational contract.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RaidError {
