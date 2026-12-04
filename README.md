@@ -5,7 +5,7 @@
 
 **Death Knight is a polyglot systems engineering workspace for deterministic execution, symbolic computation, and auditable automation.**
 
-The repository brings together Rust orchestration and native kernels, C++ scheduling and benchmarks, Zig C-ABI components, and a separately supervised Python symbolic-math worker. Components are developed independently and connected through explicit interfaces.
+The repository brings together Rust orchestration and native kernels, C++ scheduling and benchmarks, Zig C-ABI components, and a separate Python symbolic-math worker. Components are developed independently and connected through explicit interfaces.
 
 > **Repository status:** active engineering workspace. Some components are working prototypes; design documents and open pull requests are not the same as shipped functionality. The default branch is `main`.
 
