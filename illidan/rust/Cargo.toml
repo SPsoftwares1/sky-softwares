@@ -9,6 +9,10 @@ description = "Finite p-adic arithmetic and inversion-first experiments"
 name = "illidan_math"
 path = "src/lib.rs"
 
+[[bin]]
+name = "illidan"
+path = "src/main.rs"
+
 [dependencies]
 
 [workspace]
