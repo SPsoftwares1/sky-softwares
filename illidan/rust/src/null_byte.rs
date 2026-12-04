@@ -97,14 +97,15 @@ impl NullByteTree {
             }
 
             for parent_index in current_start..current_end {
-                let parent = &nodes[parent_index];
+                let parent_id = nodes[parent_index].id;
+                let parent_residue = nodes[parent_index].residue;
                 for digit in 0..prime {
                     let offset = digit.checked_mul(place).ok_or(NullCoreError::DepthOverflow)?;
-                    let residue = parent.residue.checked_add(offset).ok_or(NullCoreError::DepthOverflow)?;
+                    let residue = parent_residue.checked_add(offset).ok_or(NullCoreError::DepthOverflow)?;
                     let id = u64::try_from(nodes.len()).map_err(|_| NullCoreError::DepthOverflow)?;
                     let valuation_from_void = valuation(residue, prime);
                     nodes.push(NullByteNode {
-                        id, parent_id: Some(parent.id), digit, depth: level + 1,
+                        id, parent_id: Some(parent_id), digit, depth: level + 1,
                         residue, modulus: next_place, valuation_from_void,
                     });
                 }
