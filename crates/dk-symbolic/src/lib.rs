@@ -1,8 +1,8 @@
 //! Bounded propositional Horn-clause inference for Death Knight.
 //!
 //! Rust owns symbols, rule semantics, fixed-point evaluation, limits, and
-//! proof construction. The optional Zig backend batch-checks sparse rule
-//! premises against a dense fact bitset.
+//! proof construction. The optional Zig backend accelerates agenda propagation
+//! over a compressed-sparse-row (CSR) fact-to-rule index.
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
@@ -30,7 +30,7 @@ impl fmt::Display for EngineError {
                 write!(f, "inference did not converge within {limit} rounds")
             }
             Self::ZigKernelFailure { status } => {
-                write!(f, "Zig rule-matching kernel returned status {status}")
+                write!(f, "Zig propagation kernel returned status {status}")
             }
         }
     }
@@ -111,7 +111,8 @@ impl KnowledgeBase {
 
     /// Add a propositional Horn rule: body[0] AND ... AND body[n] => head.
     ///
-    /// Atom names are opaque identifiers. This engine does not parse natural
+    /// Repeated premises are canonicalized because A AND A is equivalent to A.
+    /// Atom names are opaque identifiers; this engine does not parse natural
     /// language or assign application semantics to names.
     pub fn add_rule(
         &mut self,
@@ -126,7 +127,14 @@ impl KnowledgeBase {
             return Err(EngineError::DuplicateRuleName(name.to_owned()));
         }
 
-        let body_ids = body.iter().map(|atom| self.intern(atom)).collect();
+        let mut seen = HashSet::with_capacity(body.len());
+        let mut body_ids = Vec::with_capacity(body.len());
+        for atom in body {
+            let id = self.intern(atom);
+            if seen.insert(id) {
+                body_ids.push(id);
+            }
+        }
         let head_id = self.intern(head);
         self.rule_names.insert(name.to_owned());
         self.rules.push(Rule {
@@ -137,10 +145,12 @@ impl KnowledgeBase {
         Ok(())
     }
 
-    /// Compute the least fixed point of a positive Horn rule set.
+    /// Compute the least fixed point using semi-naive agenda propagation.
     ///
-    /// All rules in a round observe the same fact snapshot. New conclusions
-    /// become visible in the next round, giving deterministic round semantics.
+    /// Each newly known fact visits only rules that depend on that fact.
+    /// Rule counters ensure each premise edge is processed once. The runtime
+    /// is O(atoms + rules + premise edges + derived facts), excluding string
+    /// interning and proof serialization.
     pub fn infer(&self, limits: Limits) -> Result<InferenceResult, EngineError> {
         if limits.max_rounds == 0 {
             return Err(EngineError::ZeroRoundLimit);
@@ -154,44 +164,39 @@ impl KnowledgeBase {
             });
         }
 
-        let word_count = self.atoms.len().div_ceil(64);
-        let mut facts = vec![0_u64; word_count];
-        for &id in &self.initial_facts {
-            set_bit(&mut facts, id);
+        let atom_count = self.atoms.len();
+        let rule_count = self.rules.len();
+        let mut known = vec![false; atom_count];
+        let mut frontier = Vec::with_capacity(self.initial_facts.len());
+        for atom_id in 0..atom_count {
+            if self.initial_facts.contains(&atom_id) {
+                known[atom_id] = true;
+                frontier.push(atom_id);
+            }
         }
 
-        let mut offsets = Vec::with_capacity(self.rules.len() + 1);
-        let mut premise_ids = Vec::new();
-        offsets.push(0_usize);
-        for rule in &self.rules {
-            premise_ids.extend_from_slice(&rule.body);
-            offsets.push(premise_ids.len());
-        }
-
+        let (watcher_offsets, watcher_rules) = self.build_watchers(atom_count);
+        let mut remaining: Vec<usize> = self.rules.iter().map(|rule| rule.body.len()).collect();
         let mut proof = Vec::new();
-        let mut fact_count = self.initial_facts.len();
+        let mut fact_count = frontier.len();
         let mut rounds = 0;
 
-        loop {
-            if self.rules.is_empty() {
-                break;
-            }
-            let matches = match_rules(
-                &facts,
-                &offsets,
-                &premise_ids,
-                self.rules.len(),
+        while !frontier.is_empty() && rule_count != 0 {
+            let ready = activate_rules(
+                &mut remaining,
+                &watcher_offsets,
+                atom_count,
+                &watcher_rules,
+                &frontier,
+                rule_count,
             )?;
 
             let mut pending = Vec::new();
             let mut pending_heads = HashSet::new();
-            for (index, matched) in matches.into_iter().enumerate() {
-                if matched == 0 {
-                    continue;
-                }
-                let rule = &self.rules[index];
-                if !has_bit(&facts, rule.head) && pending_heads.insert(rule.head) {
-                    pending.push((rule.head, index));
+            for rule_index in ready {
+                let rule = &self.rules[rule_index];
+                if !known[rule.head] && pending_heads.insert(rule.head) {
+                    pending.push((rule.head, rule_index));
                 }
             }
 
@@ -203,13 +208,14 @@ impl KnowledgeBase {
                     limit: limits.max_rounds,
                 });
             }
-            if fact_count + pending.len() > limits.max_facts {
+            if pending.len() > limits.max_facts.saturating_sub(fact_count) {
                 return Err(EngineError::FactLimitExceeded {
                     limit: limits.max_facts,
                 });
             }
 
             rounds += 1;
+            frontier.clear();
             for (head, rule_index) in pending {
                 let rule = &self.rules[rule_index];
                 let premises = rule
@@ -223,99 +229,139 @@ impl KnowledgeBase {
                     conclusion: self.atoms[head].clone(),
                     round: rounds,
                 });
-                set_bit(&mut facts, head);
+                known[head] = true;
+                frontier.push(head);
                 fact_count += 1;
             }
         }
 
-        let derived_facts = self
+        let facts = self
             .atoms
             .iter()
             .enumerate()
-            .filter_map(|(id, name)| has_bit(&facts, id).then(|| name.clone()))
+            .filter(|(id, _)| known[*id])
+            .map(|(_, name)| name.clone())
             .collect();
 
         Ok(InferenceResult {
-            facts: derived_facts,
+            facts,
             proof,
             rounds,
         })
     }
+
+    fn build_watchers(&self, atom_count: usize) -> (Vec<usize>, Vec<usize>) {
+        let mut offsets = vec![0_usize; atom_count + 1];
+        for rule in &self.rules {
+            for &atom_id in &rule.body {
+                offsets[atom_id + 1] += 1;
+            }
+        }
+        for atom_id in 0..atom_count {
+            offsets[atom_id + 1] += offsets[atom_id];
+        }
+
+        let edge_count = offsets[atom_count];
+        let mut watcher_rules = vec![0_usize; edge_count];
+        let mut cursors = offsets[..atom_count].to_vec();
+        for (rule_index, rule) in self.rules.iter().enumerate() {
+            for &atom_id in &rule.body {
+                let position = cursors[atom_id];
+                watcher_rules[position] = rule_index;
+                cursors[atom_id] += 1;
+            }
+        }
+        (offsets, watcher_rules)
+    }
 }
 
-fn set_bit(bits: &mut [u64], id: usize) {
-    bits[id / 64] |= 1_u64 << (id % 64);
-}
-
-fn has_bit(bits: &[u64], id: usize) -> bool {
-    bits.get(id / 64)
-        .is_some_and(|word| word & (1_u64 << (id % 64)) != 0)
-}
-
-#[cfg(feature = "zig-ffi")]
-fn match_rules(
-    facts: &[u64],
-    offsets: &[usize],
-    premise_ids: &[usize],
+fn activate_rules(
+    remaining: &mut [usize],
+    watcher_offsets: &[usize],
+    atom_count: usize,
+    watcher_rules: &[usize],
+    frontier: &[usize],
     rule_count: usize,
-) -> Result<Vec<u8>, EngineError> {
-    use std::ptr;
+) -> Result<Vec<usize>, EngineError> {
+    #[cfg(feature = "zig-ffi")]
+    {
+        use std::ptr;
 
-    unsafe extern "C" {
-        fn dk_match_rules(
-            facts: *const u64,
-            fact_word_count: usize,
-            rule_offsets: *const usize,
-            premise_ids: *const usize,
-            premise_count: usize,
-            rule_count: usize,
-            matches: *mut u8,
-        ) -> i32;
+        unsafe extern "C" {
+            fn dk_activate_rules(
+                remaining: *mut usize,
+                rule_count: usize,
+                watcher_offsets: *const usize,
+                atom_count: usize,
+                watcher_rules: *const usize,
+                edge_count: usize,
+                fact_ids: *const usize,
+                fact_count: usize,
+                ready_rules: *mut usize,
+                ready_capacity: usize,
+                ready_count: *mut usize,
+            ) -> i32;
+        }
+
+        let mut ready = vec![0_usize; rule_count];
+        let mut ready_count = 0_usize;
+        // SAFETY: all slices are Rust-owned and remain alive for the call.
+        // CSR offsets and IDs are constructed from validated internal rules.
+        let status = unsafe {
+            dk_activate_rules(
+                remaining.as_mut_ptr(),
+                rule_count,
+                watcher_offsets.as_ptr(),
+                atom_count,
+                if watcher_rules.is_empty() {
+                    ptr::null()
+                } else {
+                    watcher_rules.as_ptr()
+                },
+                watcher_rules.len(),
+                if frontier.is_empty() {
+                    ptr::null()
+                } else {
+                    frontier.as_ptr()
+                },
+                frontier.len(),
+                if ready.is_empty() {
+                    ptr::null_mut()
+                } else {
+                    ready.as_mut_ptr()
+                },
+                ready.len(),
+                &mut ready_count,
+            )
+        };
+        if status != 0 {
+            return Err(EngineError::ZigKernelFailure { status });
+        }
+        ready.truncate(ready_count);
+        Ok(ready)
     }
 
-    let mut matches = vec![0_u8; rule_count];
-    // SAFETY: all buffers remain alive for the call. Their lengths are
-    // supplied explicitly and offsets were built from Rust-owned rule bodies.
-    let status = unsafe {
-        dk_match_rules(
-            if facts.is_empty() { ptr::null() } else { facts.as_ptr() },
-            facts.len(),
-            offsets.as_ptr(),
-            if premise_ids.is_empty() {
-                ptr::null()
-            } else {
-                premise_ids.as_ptr()
-            },
-            premise_ids.len(),
-            rule_count,
-            if matches.is_empty() {
-                ptr::null_mut()
-            } else {
-                matches.as_mut_ptr()
-            },
-        )
-    };
-    if status == 0 {
-        Ok(matches)
-    } else {
-        Err(EngineError::ZigKernelFailure { status })
+    #[cfg(not(feature = "zig-ffi"))]
+    {
+        let mut ready = Vec::new();
+        for &fact_id in frontier {
+            if fact_id >= atom_count {
+                continue;
+            }
+            for edge in watcher_offsets[fact_id]..watcher_offsets[fact_id + 1] {
+                let rule_id = watcher_rules[edge];
+                if remaining[rule_id] == 0 {
+                    continue;
+                }
+                remaining[rule_id] -= 1;
+                if remaining[rule_id] == 0 {
+                    ready.push(rule_id);
+                }
+            }
+        }
+        let _ = rule_count;
+        Ok(ready)
     }
-}
-
-#[cfg(not(feature = "zig-ffi"))]
-fn match_rules(
-    facts: &[u64],
-    offsets: &[usize],
-    premise_ids: &[usize],
-    rule_count: usize,
-) -> Result<Vec<u8>, EngineError> {
-    let mut matches = vec![0_u8; rule_count];
-    for (rule_index, result) in matches.iter_mut().enumerate() {
-        let start = offsets[rule_index];
-        let end = offsets[rule_index + 1];
-        *result = u8::from(premise_ids[start..end].iter().all(|&id| has_bit(facts, id)));
-    }
-    Ok(matches)
 }
 
 #[cfg(test)]
@@ -359,6 +405,16 @@ mod tests {
         let result = kb.infer(Limits::default()).unwrap();
         assert_eq!(result.facts, vec!["a", "b"]);
         assert_eq!(result.proof.len(), 1);
+    }
+
+    #[test]
+    fn repeated_premises_are_canonicalized() {
+        let mut kb = KnowledgeBase::new();
+        kb.add_fact("a");
+        kb.add_rule("duplicate_premise", &["a", "a"], "b").unwrap();
+        let result = kb.infer(Limits::default()).unwrap();
+        assert_eq!(result.facts, vec!["a", "b"]);
+        assert_eq!(result.proof[0].premises, vec!["a"]);
     }
 
     #[test]
@@ -437,14 +493,37 @@ mod tests {
         );
     }
 
+    #[test]
+    fn deep_chain_uses_bounded_agenda_rounds() {
+        let mut kb = KnowledgeBase::new();
+        kb.add_fact("chain_0");
+        for index in 0..128 {
+            kb.add_rule(
+                &format!("chain_rule_{index}"),
+                &[&format!("chain_{index}")],
+                &format!("chain_{}", index + 1),
+            )
+            .unwrap();
+        }
+        let result = kb
+            .infer(Limits {
+                max_rounds: 128,
+                max_facts: 129,
+            })
+            .unwrap();
+        assert_eq!(result.facts.len(), 129);
+        assert_eq!(result.proof.len(), 128);
+        assert_eq!(result.rounds, 128);
+    }
+
     #[cfg(feature = "zig-ffi")]
     #[test]
-    fn zig_batch_kernel_matches_reference_inference() {
+    fn zig_agenda_kernel_matches_rust_inference() {
         let mut kb = KnowledgeBase::new();
-        for index in 0..256 {
+        for index in 0..512 {
             kb.add_fact(&format!("fact_{index}"));
         }
-        for index in 0..255 {
+        for index in 0..511 {
             kb.add_rule(
                 &format!("rule_{index}"),
                 &[&format!("fact_{index}"), &format!("fact_{}", index + 1)],
@@ -453,7 +532,7 @@ mod tests {
             .unwrap();
         }
         let result = kb.infer(Limits::default()).unwrap();
-        assert_eq!(result.facts.len(), 511);
-        assert_eq!(result.proof.len(), 255);
+        assert_eq!(result.facts.len(), 1023);
+        assert_eq!(result.proof.len(), 511);
     }
 }
