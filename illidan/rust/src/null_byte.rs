@@ -232,6 +232,50 @@ mod tests {
     }
 
     #[test]
+    fn small_prime_shells_cover_every_residue_with_valid_parent_lineage() {
+        for prime in [2_u64, 3, 5, 7] {
+            for depth in 0_u32..=4 {
+                let mut modulus = 1_u64;
+                let mut expected_nodes = 1_u64;
+                for _ in 0..depth {
+                    modulus *= prime;
+                    expected_nodes += modulus;
+                }
+
+                let tree = NullByteTree::expand(prime, depth, expected_nodes).unwrap();
+                assert_eq!(tree.nodes.len() as u64, expected_nodes);
+                assert_eq!(tree.layer_offsets.len(), depth as usize + 1);
+
+                for (index, node) in tree.nodes.iter().enumerate() {
+                    assert_eq!(node.id, index as u64);
+                    assert!(node.residue < node.modulus);
+                    match node.parent_id {
+                        Some(parent_id) => {
+                            let parent = &tree.nodes[parent_id as usize];
+                            assert!(parent.id < node.id);
+                            assert_eq!(node.depth, parent.depth + 1);
+                            assert_eq!(node.residue % parent.modulus, parent.residue);
+                            assert_eq!(node.modulus, parent.modulus * prime);
+                            assert_eq!(node.residue, parent.residue + node.digit * parent.modulus);
+                            assert!(node.digit < prime);
+                        }
+                        None => {
+                            assert_eq!(node.id, 0);
+                            assert_eq!(node.depth, 0);
+                            assert_eq!(node.residue, 0);
+                            assert_eq!(node.modulus, 1);
+                        }
+                    }
+                }
+
+                let mut shell = tree.right_glaive(&tree.left_glaive()).unwrap();
+                shell.sort_unstable();
+                assert_eq!(shell, (0..modulus).collect::<Vec<_>>());
+            }
+        }
+    }
+
+    #[test]
     fn non_binary_prime_generates_all_residues_without_duplicates() {
         let tree = NullByteTree::expand(3, 2, 13).unwrap();
         let mut residues = tree.right_glaive(&tree.left_glaive()).unwrap();
