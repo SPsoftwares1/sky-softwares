@@ -16,10 +16,10 @@ This initial engine deliberately does not claim first-order logic, negation, pro
 
 ## Execution backends
 
-- Default: safe Rust bitset matcher, used as the correctness reference.
-- `zig-ffi`: batch rule-body matching in the Zig static library. Rust owns all memory and passes bounded buffers across a narrow C ABI.
+- Default: Rust semi-naive agenda, used as the correctness reference.
+- `zig-ffi`: Zig CSR agenda propagation through a narrow C ABI. Rust owns all memory and passes bounded slices.
 
-The Zig kernel only answers whether each rule's required-fact bitset is a subset of the current fact bitset. Rule semantics, limits, proof construction, and fixed-point control remain in Rust.
+Rules are indexed by premise using compressed sparse row (CSR) adjacency. Each new fact visits only dependent rules; per-rule counters emit a rule once its final premise arrives. The inference phase is O(atoms + rules + premise edges + derived facts), excluding string interning and proof output.
 
 ## Example
 
@@ -62,4 +62,4 @@ RUSTFLAGS="-L native=$PWD/target/native" cargo test -p dk-symbolic --features zi
 
 ## Performance contract
 
-The engine uses interned atom IDs and dense bitsets. For each inference round, the Zig backend evaluates all rule masks in one FFI call. The current implementation is a baseline for measured workloads, not a universal claim that Zig is faster than Rust. Benchmark throughput, memory, rule count, fact count, and inference depth before changing the execution strategy.
+The engine uses interned atom IDs, CSR premise indexes, and an agenda. The Zig backend processes new-fact watcher edges in batches; the Rust implementation is the reference path. The current implementation is a measured-workload baseline, not a universal claim that Zig is faster than Rust. Benchmark throughput, memory, rule count, premise count, and inference depth before changing the execution strategy.
