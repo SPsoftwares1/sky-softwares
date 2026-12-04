@@ -37,7 +37,7 @@ Negative policy must be handled by a trusted precondition layer before facts are
 
 The inference phase is O(A + R + E + F), where A is the number of atoms, R the rules, E the total number of unique rule-premise edges, and F the facts visited during inference. This excludes string interning, proof serialization, and output materialization.
 
-The benchmark executable reports rule checks per second for a fan-out workload:
+The benchmark executable reports rule activations and premise-edge throughput for a fan-out workload:
 
 ```sh
 cargo run --release -p dk-symbolic --bin dk-symbolic-bench -- 10000 20
