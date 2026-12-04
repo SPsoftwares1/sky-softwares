@@ -168,9 +168,9 @@ impl KnowledgeBase {
         let rule_count = self.rules.len();
         let mut known = vec![false; atom_count];
         let mut frontier = Vec::with_capacity(self.initial_facts.len());
-        for atom_id in 0..atom_count {
+        for (atom_id, is_known) in known.iter_mut().enumerate() {
             if self.initial_facts.contains(&atom_id) {
-                known[atom_id] = true;
+                *is_known = true;
                 frontier.push(atom_id);
             }
         }
@@ -192,10 +192,11 @@ impl KnowledgeBase {
             )?;
 
             let mut pending = Vec::new();
-            let mut pending_heads = HashSet::new();
+            let mut pending_heads = vec![false; atom_count];
             for rule_index in ready {
                 let rule = &self.rules[rule_index];
-                if !known[rule.head] && pending_heads.insert(rule.head) {
+                if !known[rule.head] && !pending_heads[rule.head] {
+                    pending_heads[rule.head] = true;
                     pending.push((rule.head, rule_index));
                 }
             }
@@ -257,8 +258,10 @@ impl KnowledgeBase {
                 offsets[atom_id + 1] += 1;
             }
         }
-        for atom_id in 0..atom_count {
-            offsets[atom_id + 1] += offsets[atom_id];
+        let mut prefix = 0_usize;
+        for offset in offsets.iter_mut().skip(1) {
+            prefix += *offset;
+            *offset = prefix;
         }
 
         let edge_count = offsets[atom_count];
