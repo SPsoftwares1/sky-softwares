@@ -16,6 +16,10 @@ jobs:
         run: cargo test --workspace
       - name: Run Rust benchmark smoke test
         run: cargo run --release --manifest-path benchmark/rust/Cargo.toml -- 256 10
+      - name: Run Rust symbolic benchmark smoke test
+        run: cargo run --release -p dk-symbolic --bin dk-symbolic-bench -- 1024 3
+      - name: Run symbolic policy example
+        run: cargo run -p dk-symbolic --example agent_policy
 
   zig:
     runs-on: ubuntu-latest
@@ -38,6 +42,10 @@ jobs:
         env:
           RUSTFLAGS: -L native=${{ github.workspace }}/target/native
         run: cargo test -p dk-symbolic --features zig-ffi
+      - name: Run symbolic Zig benchmark smoke test
+        env:
+          RUSTFLAGS: -L native=${{ github.workspace }}/target/native
+        run: cargo run --release -p dk-symbolic --features zig-ffi --bin dk-symbolic-bench -- 1024 3
       - name: Run native kernel benchmark smoke test
         env:
           RUSTFLAGS: -L native=${{ github.workspace }}/target/native
