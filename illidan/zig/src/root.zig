@@ -1,14 +1,14 @@
 const std = @import("std");
 
 /// Returns v_2(a - b). The value 255 represents +infinity (a == b).
-pub export fn illidan_v2_valuation(a: u64, b: u64) callconv(.c) u8 {
+pub export fn illidan_v2_valuation(a: u64, b: u64) callconv(.C) u8 {
     const difference = a ^ b;
     if (difference == 0) return 255;
     return @intCast(@ctz(difference));
 }
 
 /// Returns the 2-adic distance |a - b|_2.
-pub export fn illidan_distance_2(a: u64, b: u64) callconv(.c) f64 {
+pub export fn illidan_distance_2(a: u64, b: u64) callconv(.C) f64 {
     const difference = a ^ b;
     if (difference == 0) return 0.0;
     const order: f64 = @floatFromInt(@ctz(difference));
