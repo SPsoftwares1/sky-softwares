@@ -5,3 +5,6 @@
 .DS_Store
 .vscode/
 .idea/
+
+api_keys.json
+missions.json

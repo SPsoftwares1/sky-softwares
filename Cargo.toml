@@ -1,0 +1,7 @@
+[workspace]
+resolver = "2"
+members = [
+    "benchmark/rust",
+    "crates/dk-core",
+    "crypt",
+]

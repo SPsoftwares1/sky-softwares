@@ -1,0 +1,18 @@
+[package]
+name = "dk-core"
+version = "0.1.0"
+edition = "2021"
+description = "Death Knight native execution kernel and Rust/Zig ABI boundary"
+license = "MIT"
+
+[lib]
+name = "dk_core"
+path = "src/lib.rs"
+
+[[bin]]
+name = "dk-bench"
+path = "src/bin/dk-bench.rs"
+
+[features]
+default = []
+zig-ffi = []
