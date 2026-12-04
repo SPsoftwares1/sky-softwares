@@ -1,0 +1,411 @@
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::BTreeMap,
+    fmt,
+    fs::{self, File, OpenOptions},
+    io::{BufRead, BufReader, Write},
+    path::{Path, PathBuf},
+};
+
+#[derive(Debug)]
+pub enum LedgerError {
+    Io(std::io::Error),
+    Json(serde_json::Error),
+    Invalid(String),
+    Duplicate(String),
+    Missing(String),
+    InvalidTransition { from: Stage, to: Stage },
+    Locked(PathBuf),
+}
+
+impl fmt::Display for LedgerError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io(error) => write!(f, "I/O error: {error}"),
+            Self::Json(error) => write!(f, "JSON error: {error}"),
+            Self::Invalid(message) => write!(f, "invalid opportunity: {message}"),
+            Self::Duplicate(id) => write!(f, "duplicate opportunity: {id}"),
+            Self::Missing(id) => write!(f, "opportunity not found: {id}"),
+            Self::InvalidTransition { from, to } => write!(f, "invalid stage transition: {from:?} -> {to:?}"),
+            Self::Locked(path) => write!(f, "ledger is locked: {}", path.display()),
+        }
+    }
+}
+
+impl std::error::Error for LedgerError {}
+
+impl From<std::io::Error> for LedgerError {
+    fn from(value: std::io::Error) -> Self { Self::Io(value) }
+}
+
+impl From<serde_json::Error> for LedgerError {
+    fn from(value: serde_json::Error) -> Self { Self::Json(value) }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum Stage { Acquire, Extract, Transform, Preserve, Expand }
+
+impl Stage {
+    pub fn next(self) -> Option<Self> {
+        match self {
+            Self::Acquire => Some(Self::Extract),
+            Self::Extract => Some(Self::Transform),
+            Self::Transform => Some(Self::Preserve),
+            Self::Preserve => Some(Self::Expand),
+            Self::Expand => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum EvidenceLevel { Primary, Corroborated, Unverified }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Evidence {
+    pub source_url: String,
+    pub observed_on: String,
+    pub claim: String,
+    pub level: EvidenceLevel,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum ApplicationStatus {
+    New, VerifyLocation, ReadyToApply, Applied, Screening, Rejected, Closed, ContractComplete,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum EmploymentType { FullTime, PartTime, Contract, Temporary, Freelance, Unknown }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EmploymentOpportunity {
+    pub employer: String,
+    pub role: String,
+    pub pay_range: Option<String>,
+    pub remote_scope: String,
+    pub experience_requirement: Option<String>,
+    pub employment_type: EmploymentType,
+    pub application_status: ApplicationStatus,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum CommercialStage { Prospect, Discovery, PilotProposed, PilotPaid, Customer, RevenueRecognized, ClosedLost }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CommercialOpportunity {
+    pub buyer: String,
+    pub problem: String,
+    pub proposed_solution: String,
+    pub commercial_stage: CommercialStage,
+    pub pricing_hypothesis: Option<String>,
+    pub measured_revenue_cents: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", content = "details", rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum OpportunityKind {
+    Employment(EmploymentOpportunity),
+    Commercial(CommercialOpportunity),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewOpportunity {
+    pub source_url: String,
+    pub verified_on: String,
+    pub evidence: Vec<Evidence>,
+    pub kind: OpportunityKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Opportunity {
+    pub id: String,
+    pub stage: Stage,
+    pub source_url: String,
+    pub verified_on: String,
+    pub evidence: Vec<Evidence>,
+    pub kind: OpportunityKind,
+}
+
+impl NewOpportunity {
+    pub fn validate(&self) -> Result<(), LedgerError> {
+        validate_url(&self.source_url)?;
+        validate_date(&self.verified_on)?;
+        if self.evidence.is_empty() {
+            return Err(LedgerError::Invalid("at least one evidence item is required".into()));
+        }
+        for item in &self.evidence {
+            validate_url(&item.source_url)?;
+            validate_date(&item.observed_on)?;
+            if item.claim.trim().is_empty() {
+                return Err(LedgerError::Invalid("evidence claim cannot be empty".into()));
+            }
+        }
+        match &self.kind {
+            OpportunityKind::Employment(job) => {
+                require_text("employer", &job.employer)?;
+                require_text("role", &job.role)?;
+                require_text("remote_scope", &job.remote_scope)?;
+            }
+            OpportunityKind::Commercial(deal) => {
+                require_text("buyer", &deal.buyer)?;
+                require_text("problem", &deal.problem)?;
+                require_text("proposed_solution", &deal.proposed_solution)?;
+                if deal.commercial_stage != CommercialStage::RevenueRecognized
+                    && deal.measured_revenue_cents != 0
+                {
+                    return Err(LedgerError::Invalid(
+                        "revenue may be recorded only at REVENUE_RECOGNIZED stage".into(),
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub fn into_opportunity(self) -> Result<Opportunity, LedgerError> {
+        self.validate()?;
+        let id = stable_id(&self.source_url);
+        Ok(Opportunity {
+            id,
+            stage: Stage::Acquire,
+            source_url: self.source_url,
+            verified_on: self.verified_on,
+            evidence: self.evidence,
+            kind: self.kind,
+        })
+    }
+}
+
+impl Opportunity {
+    pub fn advance(&mut self, target: Stage) -> Result<(), LedgerError> {
+        if self.stage.next() != Some(target) {
+            return Err(LedgerError::InvalidTransition { from: self.stage, to: target });
+        }
+        self.stage = target;
+        Ok(())
+    }
+}
+
+fn require_text(field: &str, value: &str) -> Result<(), LedgerError> {
+    if value.trim().is_empty() {
+        Err(LedgerError::Invalid(format!("{field} cannot be empty")))
+    } else {
+        Ok(())
+    }
+}
+
+fn validate_url(value: &str) -> Result<(), LedgerError> {
+    let Some((scheme, rest)) = value.split_once("://") else {
+        return Err(LedgerError::Invalid("source URLs must be absolute HTTPS URLs".into()));
+    };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    if !scheme.eq_ignore_ascii_case("https") || host.is_empty() || host.contains(char::is_whitespace) {
+        return Err(LedgerError::Invalid("source URLs must use HTTPS and contain a host".into()));
+    }
+    Ok(())
+}
+
+fn validate_date(value: &str) -> Result<(), LedgerError> {
+    let bytes = value.as_bytes();
+    if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-'
+        || !bytes.iter().enumerate().all(|(i, b)| matches!(i, 4 | 7) || b.is_ascii_digit())
+    {
+        return Err(LedgerError::Invalid(format!("date must use YYYY-MM-DD: {value}")));
+    }
+    let month: u8 = value[5..7].parse().map_err(|_| LedgerError::Invalid("invalid month".into()))?;
+    let day: u8 = value[8..10].parse().map_err(|_| LedgerError::Invalid("invalid day".into()))?;
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return Err(LedgerError::Invalid(format!("invalid calendar date: {value}")));
+    }
+    Ok(())
+}
+
+fn stable_id(url: &str) -> String {
+    let canonical = canonical_url(url);
+    let digest = Sha256::digest(canonical.as_bytes());
+    format!("{digest:x}")
+}
+
+fn canonical_url(url: &str) -> String {
+    let (scheme, rest) = url.split_once("://").expect("validated URL");
+    let host_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let (host, suffix) = rest.split_at(host_end);
+    let mut normalized = format!("{}://{}{}", scheme.to_ascii_lowercase(), host.to_ascii_lowercase(), suffix);
+    if !normalized.contains(['?', '#']) {
+        while normalized.ends_with('/') && normalized.len() > format!("{}://{}", scheme, host).len() {
+            normalized.pop();
+        }
+    }
+    normalized
+}
+
+struct LedgerLock { path: PathBuf }
+
+impl LedgerLock {
+    fn acquire(ledger: &Path) -> Result<Self, LedgerError> {
+        let mut lock_name = ledger.as_os_str().to_os_string();
+        lock_name.push(".lock");
+        let path = PathBuf::from(lock_name);
+        match OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(_) => Ok(Self { path }),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Err(LedgerError::Locked(path)),
+            Err(error) => Err(LedgerError::Io(error)),
+        }
+    }
+}
+
+impl Drop for LedgerLock {
+    fn drop(&mut self) { let _ = fs::remove_file(&self.path); }
+}
+
+pub struct Ledger { path: PathBuf }
+
+impl Ledger {
+    pub fn new(path: impl Into<PathBuf>) -> Self { Self { path: path.into() } }
+
+    pub fn list(&self) -> Result<Vec<Opportunity>, LedgerError> {
+        let mut latest = BTreeMap::<String, Opportunity>::new();
+        if !self.path.exists() { return Ok(Vec::new()); }
+        let file = File::open(&self.path)?;
+        for (index, line) in BufReader::new(file).lines().enumerate() {
+            let line = line?;
+            if line.trim().is_empty() {
+                return Err(LedgerError::Invalid(format!("blank ledger line {}", index + 1)));
+            }
+            let item: Opportunity = serde_json::from_str(&line)?;
+            latest.insert(item.id.clone(), item);
+        }
+        Ok(latest.into_values().collect())
+    }
+
+    pub fn insert(&self, item: Opportunity) -> Result<(), LedgerError> {
+        let _lock = LedgerLock::acquire(&self.path)?;
+        if self.list()?.iter().any(|existing| existing.id == item.id) {
+            return Err(LedgerError::Duplicate(item.id));
+        }
+        self.append_locked(&item)
+    }
+
+    pub fn advance(&self, id: &str, target: Stage) -> Result<Opportunity, LedgerError> {
+        let _lock = LedgerLock::acquire(&self.path)?;
+        let mut items = self.list()?;
+        let item = items.iter_mut().find(|item| item.id == id)
+            .ok_or_else(|| LedgerError::Missing(id.to_owned()))?;
+        item.advance(target)?;
+        self.append_locked(item)?;
+        Ok(item.clone())
+    }
+
+    fn append_locked(&self, item: &Opportunity) -> Result<(), LedgerError> {
+        if let Some(parent) = self.path.parent() {
+            if !parent.as_os_str().is_empty() { fs::create_dir_all(parent)?; }
+        }
+        let mut file = OpenOptions::new().create(true).append(true).open(&self.path)?;
+        serde_json::to_writer(&mut file, item)?;
+        file.write_all(b"\n")?;
+        file.sync_data()?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{env, time::{SystemTime, UNIX_EPOCH}};
+
+    fn temp_ledger() -> PathBuf {
+        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        env::temp_dir().join(format!("blight-ledger-{}-{nonce}.jsonl", std::process::id()))
+    }
+
+    fn sample() -> NewOpportunity {
+        NewOpportunity {
+            source_url: "https://jobs.example.com/roles/operations-analyst/".into(),
+            verified_on: "2026-12-04".into(),
+            evidence: vec![Evidence {
+                source_url: "https://jobs.example.com/roles/operations-analyst".into(),
+                observed_on: "2026-12-04".into(),
+                claim: "Official employer listing identifies remote work".into(),
+                level: EvidenceLevel::Primary,
+            }],
+            kind: OpportunityKind::Employment(EmploymentOpportunity {
+                employer: "Example Inc".into(),
+                role: "Operations Analyst".into(),
+                pay_range: Some("$45,000-$50,000".into()),
+                remote_scope: "Remote US; state eligibility must be confirmed".into(),
+                experience_requirement: None,
+                employment_type: EmploymentType::FullTime,
+                application_status: ApplicationStatus::New,
+            }),
+        }
+    }
+
+    #[test]
+    fn creates_stable_id_and_starts_at_acquire() {
+        let first = sample().into_opportunity().unwrap();
+        let mut second_input = sample();
+        second_input.source_url = "HTTPS://JOBS.EXAMPLE.COM/roles/operations-analyst".into();
+        let second = second_input.into_opportunity().unwrap();
+        assert_eq!(first.id, second.id);
+        assert_eq!(first.stage, Stage::Acquire);
+    }
+
+    #[test]
+    fn rejects_non_https_and_missing_evidence() {
+        let mut item = sample();
+        item.source_url = "http://jobs.example.com/role".into();
+        assert!(item.validate().is_err());
+        let mut item = sample();
+        item.evidence.clear();
+        assert!(item.validate().is_err());
+    }
+
+    #[test]
+    fn stage_machine_rejects_skips_and_allows_ordered_progress() {
+        let mut item = sample().into_opportunity().unwrap();
+        assert!(item.advance(Stage::Transform).is_err());
+        item.advance(Stage::Extract).unwrap();
+        item.advance(Stage::Transform).unwrap();
+        item.advance(Stage::Preserve).unwrap();
+        item.advance(Stage::Expand).unwrap();
+        assert_eq!(item.stage, Stage::Expand);
+        assert!(item.advance(Stage::Expand).is_err());
+    }
+
+    #[test]
+    fn append_only_ledger_deduplicates_and_keeps_latest_stage() {
+        let path = temp_ledger();
+        let ledger = Ledger::new(&path);
+        let item = sample().into_opportunity().unwrap();
+        ledger.insert(item.clone()).unwrap();
+        assert!(matches!(ledger.insert(item.clone()), Err(LedgerError::Duplicate(_))));
+        ledger.advance(&item.id, Stage::Extract).unwrap();
+        let records = ledger.list().unwrap();
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].stage, Stage::Extract);
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn commercial_revenue_is_not_inferred_from_prospects() {
+        let mut item = sample();
+        item.kind = OpportunityKind::Commercial(CommercialOpportunity {
+            buyer: "Small MSP".into(),
+            problem: "Incident reports consume technician time".into(),
+            proposed_solution: "Local evidence-backed triage reports".into(),
+            commercial_stage: CommercialStage::Prospect,
+            pricing_hypothesis: Some("Paid fixed-scope pilot".into()),
+            measured_revenue_cents: 0,
+        });
+        assert!(item.validate().is_ok());
+        if let OpportunityKind::Commercial(ref mut deal) = item.kind {
+            deal.measured_revenue_cents = 50_000;
+        }
+        assert!(item.validate().is_err());
+    }
+}
