@@ -1,3 +1,4 @@
+mod mcp_server;
 use serde::{Deserialize, Serialize};
 use std::{env, fs, io, path::PathBuf, time::{SystemTime, UNIX_EPOCH}};
 
@@ -10,7 +11,7 @@ struct Mission {
     completed_at: Option<u64>,
 }
 
-fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() }
+pub(crate) fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() }
 fn ledger_path() -> PathBuf {
     env::var_os("DK_CRYPT_FILE").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("missions.json"))
 }
@@ -52,6 +53,13 @@ fn run(args: &[String], path: &PathBuf) -> Result<String,String> {
             let title=m.title.clone();
             save(path,&ms).map_err(|e|e.to_string())?;
             Ok(format!("Completed mission #{id}: {title}"))
+        },
+        Some("mcp-serve") => {
+            let bind = args.get(1).cloned().unwrap_or_else(|| "127.0.0.1:8090".into());
+            mcp_server::serve(&bind, path, |p, t| {
+                run(&["add".into(), t.into()], &p.to_path_buf())
+            })?;
+            Ok(String::new())
         },
         Some("help")|None=>{usage();Ok(String::new())},
         Some("add")=>Err("Provide a mission title.".into()),

@@ -8,3 +8,7 @@
 
 api_keys.json
 missions.json
+.nullclaw/
+memory.db
+*.egg-info/
+__pycache__/
