@@ -35,7 +35,14 @@ The Rust CLI runs finite p-adic lifting and then sends the verified residue shar
 cd illidan/rust
 cargo run --release --bin illidan -- solve \
   --coeff=-5,1 --target=0 --prime=2 --precision=12
+
+# Exact root comparison against exhaustive enumeration
+cargo run --release --bin illidan -- solve \
+  --coeff=-5,1 --target=0 --prime=2 --precision=12 \
+  --compare-exhaustive=true
 ```
+
+The comparison mode checks root-set equality and reports polynomial evaluation counts for both methods. The ratio is an operation-count comparison, not a wall-clock speedup claim.
 
 Add optional Black Temple inputs to exercise the mini-boss systems:
 
