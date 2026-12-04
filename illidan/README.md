@@ -15,7 +15,7 @@ Illidan is designed to work alongside RingCore. It does not replace RingCore or 
 - Rust math kernel: validated prime-base valuation, p-adic distance, defect order, and finite defect-spectrum counting.
 - Zig numeric kernel: allocation-free 2-adic valuation and distance with C ABI exports.
 - Zig symbolic kernel: typed integer expression trees, exact linearization, inversion, candidate reconstruction, and explicit rejection of unsupported expressions.
-- Black Temple raid systems: Kil'jaeden escalation, Gurtogg weighted resource allocation, Teron false-positive rejection, Reliquary dependency ordering, and Mother Shahraz anti-feature extraction.
+- Black Temple raid systems: Kil'jaeden escalation, Gurtogg weighted resource allocation, Teron false-positive rejection, Reliquary dependency ordering, Mother Shahraz anti-feature extraction, Akama finite-difference reconstruction, Illidari Council path optimization, and M'uru amplification.
 - Research specification: p-adic defect shells and the finite local-zeta connection, distinguishing established mathematics from Illidan hypotheses.
 
 ## Dual-Glaive cycle
