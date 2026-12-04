@@ -18,6 +18,8 @@ pub enum RaidError {
     InsufficientPatternEvidence,
     SearchStateLimitExceeded,
     MasteryGateFailed,
+    InvalidFelScore,
+    InvalidOverchargePolicy,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -250,6 +252,79 @@ pub fn gurtogg_allocate(
             allocated: allocations[index],
         })
         .collect())
+}
+
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OverchargePolicy {
+    pub alpha: f64,
+    pub beta: f64,
+    pub gamma: f64,
+    pub delta: f64,
+    pub t_cap: u32,
+    pub b_max: u64,
+}
+
+impl Default for OverchargePolicy {
+    fn default() -> Self {
+        Self {
+            alpha: 1.0,
+            beta: 2.0,
+            gamma: 1.25,
+            delta: 0.35,
+            t_cap: 3,
+            b_max: 12,
+        }
+    }
+}
+
+/// Implements the PDF's omega(s,t) = clip(alpha * ln(1+beta*score)^gamma
+/// * eta(t), 1, Bmax), eta(t)=1+delta*min(t-1,Tcap).
+pub fn overcharge_weight(
+    fel_score: f64,
+    loop_level: u32,
+    policy: OverchargePolicy,
+) -> Result<u64, RaidError> {
+    if !fel_score.is_finite() || fel_score < 0.0 {
+        return Err(RaidError::InvalidFelScore);
+    }
+    if !policy.alpha.is_finite()
+        || !policy.beta.is_finite()
+        || !policy.gamma.is_finite()
+        || !policy.delta.is_finite()
+        || policy.alpha < 0.0
+        || policy.beta < 0.0
+        || policy.gamma <= 0.0
+        || policy.delta < 0.0
+        || policy.b_max == 0
+    {
+        return Err(RaidError::InvalidOverchargePolicy);
+    }
+
+    let eta = 1.0 + policy.delta * loop_level.saturating_sub(1).min(policy.t_cap) as f64;
+    let raw = policy.alpha
+        * (policy.beta * fel_score).ln_1p().powf(policy.gamma)
+        * eta;
+    if !raw.is_finite() {
+        return Err(RaidError::InvalidFelScore);
+    }
+    let clipped = raw.clamp(1.0, policy.b_max as f64).ceil();
+    Ok((clipped as u64).min(policy.b_max))
+}
+
+/// Gurtogg's allocator fed by the PDF's Fel overcharge formula.
+pub fn gurtogg_overcharge_allocate(
+    shard_scores: &[(u64, f64)],
+    loop_level: u32,
+    global_budget: u64,
+    per_shard_cap: u64,
+    policy: OverchargePolicy,
+) -> Result<Vec<BudgetAllocation>, RaidError> {
+    let mut weighted = Vec::with_capacity(shard_scores.len());
+    for (id, score) in shard_scores {
+        weighted.push((*id, overcharge_weight(*score, loop_level, policy)?));
+    }
+    gurtogg_allocate(&weighted, global_budget, per_shard_cap)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -778,6 +853,7 @@ pub struct BlackTempleTrial<T> {
     pub shard_complexity: u32,
     pub global_budget: u64,
     pub per_shard_cap: u64,
+    pub overcharge_policy: OverchargePolicy,
     pub shards: Vec<SignalShard<T>>,
     pub dependencies: Vec<DependencyShard>,
     pub expected_features: Vec<u64>,
@@ -824,13 +900,18 @@ pub fn run_black_temple_trial<T: Clone>(
         return Err(RaidError::MasteryGateFailed);
     }
 
-    let scores: Vec<(u64, u64)> = trial
+    let scores: Vec<(u64, f64)> = trial
         .shards
         .iter()
-        .map(|shard| (shard.id, shard.score))
+        .map(|shard| (shard.id, shard.score as f64))
         .collect();
-    let resource_allocations =
-        gurtogg_allocate(&scores, trial.global_budget, trial.per_shard_cap)?;
+    let resource_allocations = gurtogg_overcharge_allocate(
+        &scores,
+        trial.trial,
+        trial.global_budget,
+        trial.per_shard_cap,
+        trial.overcharge_policy,
+    )?;
     let shard_validation = teron_validate(&trial.shards, verifier);
     let dependency_order = reliquary_order(&trial.dependencies)?;
     let anti_features =
@@ -868,6 +949,7 @@ pub fn run_black_temple_trial<T: Clone>(
             shard_complexity: 5,
             global_budget: 10,
             per_shard_cap: 8,
+            overcharge_policy: OverchargePolicy::default(),
             shards: vec![
                 SignalShard { id: 1, score: 5, payload: 8_i32, lineage: vec![] },
                 SignalShard { id: 2, score: 99, payload: 7_i32, lineage: vec![1] },
@@ -919,6 +1001,7 @@ pub fn run_black_temple_trial<T: Clone>(
             shard_complexity: 1,
             global_budget: 0,
             per_shard_cap: 0,
+            overcharge_policy: OverchargePolicy::default(),
             shards: vec![],
             dependencies: vec![],
             expected_features: vec![],
@@ -939,6 +1022,33 @@ pub fn run_black_temple_trial<T: Clone>(
                 |_| true,
             ),
             Err(RaidError::MasteryGateFailed)
+        );
+    }
+
+
+    #[test]
+    fn fel_overcharge_matches_the_documented_clipped_schedule() {
+        let policy = OverchargePolicy::default();
+        assert_eq!(overcharge_weight(0.0, 1, policy), Ok(1));
+        assert_eq!(overcharge_weight(1.0, 1, policy), Ok(2));
+        assert!(overcharge_weight(1.0, 4, policy).unwrap()
+            >= overcharge_weight(1.0, 1, policy).unwrap());
+        assert_eq!(overcharge_weight(1.0e12, 4, policy), Ok(12));
+    }
+
+    #[test]
+    fn fel_overcharge_rejects_non_finite_scores_and_invalid_policy() {
+        assert_eq!(
+            overcharge_weight(f64::NAN, 1, OverchargePolicy::default()),
+            Err(RaidError::InvalidFelScore)
+        );
+        assert_eq!(
+            overcharge_weight(
+                1.0,
+                1,
+                OverchargePolicy { b_max: 0, ..OverchargePolicy::default() }
+            ),
+            Err(RaidError::InvalidOverchargePolicy)
         );
     }
 
