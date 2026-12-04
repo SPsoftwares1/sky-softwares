@@ -846,7 +846,7 @@ pub fn muru_amplify(
     }
 
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct BlackTempleTrial<T> {
     pub trial: u32,
     pub inversion_depth: u32,
