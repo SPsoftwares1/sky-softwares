@@ -16,6 +16,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: Format Rust kernel
+        working-directory: illidan/rust
+        run: cargo fmt --check
       - name: Test Rust kernel
         working-directory: illidan/rust
         run: cargo test --all-targets
