@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
     env,
-    io::{Read, Write},
+    io::Read,
     time::{SystemTime, UNIX_EPOCH},
 };
 use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
@@ -50,7 +50,7 @@ fn load_config() -> Result<Config, String> {
     }
     Ok(Config {
         bind: env::var("DK_API_BIND").unwrap_or_else(|_| "127.0.0.1:8090".into()),
-        database: env::var("DK_API_DATABASE).unwrap_or_else(|_| "dk-api.sqlite3".into()),
+        database: env::var("DK_API_DATABASE").unwrap_or_else(|_| "dk-api.sqlite3".into()),
         stripe_secret: required_env("STRIPE_SECRET_KEY")?,
         stripe_webhook_secret: required_env("STRIPE_WEBHOOK_SECRET")?,
         stripe_price_id: required_env("STRIPE_PRICE_ID")?,
@@ -428,19 +428,14 @@ fn handle_request(mut request: Request, config: &Config) {
     }
 
     if method == Method::Post && path == "/billing/checkout" {
+        let success_url = format!("{}/billing/success?session_id={{CHECKOUT_SESSION_ID}}", config.public_base_url.trim_end_matches('/'));
+        let cancel_url = format!("{}/pricing?checkout=cancelled", config.public_base_url.trim_end_matches('/'));
         let form = [
             ("mode", "subscription"),
             ("line_items[0][price]", config.stripe_price_id.as_str()),
             ("line_items[0][quantity]", "1"),
-            (
-                "success_url",
-                // Stripe replaces this literal with the completed Checkout Session id.
-                Box::leak(format!("{}/billing/success?session_id={{CHECKOUT_SESSION_ID}}", config.public_base_url.trim_end_matches('/')).into_boxed_str()) as &str,
-            ),
-            (
-                "cancel_url",
-                Box::leak(format!("{}/pricing?checkout=cancelled", config.public_base_url.trim_end_matches('/')).into_boxed_str()) as &str,
-            ),
+            ("success_url", success_url.as_str()),
+            ("cancel_url", cancel_url.as_str()),
         ];
         let result = ureq::post("https://api.stripe.com/v1/checkout/sessions")
             .set("Authorization", &format!("Bearer {}", config.stripe_secret))
