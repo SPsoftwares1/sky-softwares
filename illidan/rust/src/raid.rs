@@ -769,4 +769,138 @@ pub fn muru_amplify(
         assert_eq!(result.inversion_depth_bonus, 8);
     }
 
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BlackTempleTrial<T> {
+    pub trial: u32,
+    pub inversion_depth: u32,
+    pub shard_complexity: u32,
+    pub global_budget: u64,
+    pub per_shard_cap: u64,
+    pub shards: Vec<SignalShard<T>>,
+    pub dependencies: Vec<DependencyShard>,
+    pub expected_features: Vec<u64>,
+    pub observed_features: Vec<u64>,
+    pub branch_options: Vec<BranchOption>,
+    pub branch_budget: u64,
+    pub max_search_states: usize,
+    pub active_subsystems: u32,
+    pub sequence: Option<Vec<i128>>,
+    pub max_sequence_degree: u32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BlackTempleReport<T> {
+    pub threat: ThreatProfile,
+    pub directives: Vec<Directive>,
+    pub resource_allocations: Vec<BudgetAllocation>,
+    pub shard_validation: TeronReport<T>,
+    pub dependency_order: Vec<u64>,
+    pub anti_features: AntiFeatureSet,
+    pub branch_selection: BranchSelection,
+    pub sequence_prediction: Option<PatternPrediction>,
+    pub muru: MuruAmplification,
+}
+
+/// Runs the deterministic Black Temple subsystem chain under one Kil'jaeden
+/// threat profile. Any subsystem error aborts the trial; no partial report is
+/// presented as a successful raid completion.
+pub fn run_black_temple_trial<T: Clone>(
+    trial: BlackTempleTrial<T>,
+    escalation_policy: EscalationPolicy,
+    muru_policy: MuruPolicy,
+    verifier: impl Fn(&T) -> bool,
+) -> Result<BlackTempleReport<T>, RaidError> {
+    let threat = escalation_policy.profile(
+        trial.trial,
+        trial.inversion_depth,
+        trial.shard_complexity,
+    )?;
+    let trial_directives = directives(threat.stage).to_vec();
+
+    let scores: Vec<(u64, u64)> = trial
+        .shards
+        .iter()
+        .map(|shard| (shard.id, shard.score))
+        .collect();
+    let resource_allocations =
+        gurtogg_allocate(&scores, trial.global_budget, trial.per_shard_cap)?;
+    let shard_validation = teron_validate(&trial.shards, verifier);
+    let dependency_order = reliquary_order(&trial.dependencies)?;
+    let anti_features =
+        mother_shahraz_antifeatures(&trial.expected_features, &trial.observed_features);
+    let branch_selection = illidari_council_optimize(
+        &trial.branch_options,
+        trial.branch_budget,
+        trial.max_search_states,
+    )?;
+    let sequence_prediction = match trial.sequence {
+        Some(sequence) => Some(akama_predict(&sequence, trial.max_sequence_degree)?),
+        None => None,
+    };
+    let muru = muru_amplify(trial.active_subsystems, muru_policy)?;
+
+    Ok(BlackTempleReport {
+        threat,
+        directives: trial_directives,
+        resource_allocations,
+        shard_validation,
+        dependency_order,
+        anti_features,
+        branch_selection,
+        sequence_prediction,
+        muru,
+    })
+}
+
+
+    #[test]
+    fn black_temple_trial_executes_kiljaeden_orders_and_raid_systems() {
+        let trial = BlackTempleTrial {
+            trial: 4,
+            inversion_depth: 3,
+            shard_complexity: 5,
+            global_budget: 10,
+            per_shard_cap: 8,
+            shards: vec![
+                SignalShard { id: 1, score: 5, payload: 8_i32, lineage: vec![] },
+                SignalShard { id: 2, score: 99, payload: 7_i32, lineage: vec![1] },
+            ],
+            dependencies: vec![
+                DependencyShard { id: 2, dependencies: vec![1] },
+                DependencyShard { id: 1, dependencies: vec![] },
+            ],
+            expected_features: vec![1, 2],
+            observed_features: vec![2, 3],
+            branch_options: vec![
+                BranchOption { id: 10, score: 7, cost: 4 },
+                BranchOption { id: 11, score: 5, cost: 3 },
+            ],
+            branch_budget: 7,
+            max_search_states: 32,
+            active_subsystems: 7,
+            sequence: Some(vec![1, 4, 9, 16]),
+            max_sequence_degree: 2,
+        };
+
+        let report = run_black_temple_trial(
+            trial,
+            EscalationPolicy::default(),
+            MuruPolicy::default(),
+            |value| value % 2 == 0,
+        )
+        .unwrap();
+
+        assert_eq!(report.threat.stage, EscalationStage::Judge);
+        assert!(report.directives.contains(&Directive::ProveMasteryBeforeCompletion));
+        assert_eq!(report.shard_validation.accepted.len(), 1);
+        assert_eq!(report.shard_validation.rejected.len(), 1);
+        assert_eq!(report.dependency_order, vec![1, 2]);
+        assert_eq!(report.anti_features.missing, vec![1]);
+        assert_eq!(report.anti_features.unexpected, vec![3]);
+        assert_eq!(report.branch_selection.total_score, 12);
+        assert_eq!(report.sequence_prediction.unwrap().next_value, 25);
+        assert_eq!(report.muru.inversion_depth_bonus, 7);
+    }
+
 }
