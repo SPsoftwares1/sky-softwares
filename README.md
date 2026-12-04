@@ -116,3 +116,37 @@ The near-term effort is concentrated on the few milestones that unlock the most 
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Live Symbolic Verification & E-Graph MCP Server
+
+Connect any Model Context Protocol (MCP) client directly to our hosted `egglog v0.5.0` equality saturation engine:
+
+- **MCP Endpoint:** `https://dk-symbolic-mcp.loca.lt/mcp`
+- **Agent Discovery (`llms.txt`):** `https://dk-symbolic-mcp.loca.lt/llms.txt`
+- **Purchase 100 Tool Credits ($19.00 USD):** https://buy.stripe.com/5kQ6oH4F24Gv0dq10h6EU00
+
+### Client Configuration (`mcp.json`)
+
+```json
+{
+  "mcpServers": {
+    "dk-symbolic-mcp": {
+      "url": "https://dk-symbolic-mcp.loca.lt/mcp",
+      "headers": {
+        "Authorization": "Bearer dk_live_YOUR_TOKEN",
+        "bypass-tunnel-reminder": "true"
+      }
+    }
+  }
+}
+```
+
+### Example `egglog_rewrite` Tool Call
+
+```bash
+curl -s -X POST https://dk-symbolic-mcp.loca.lt/mcp \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer dk_live_YOUR_TOKEN" \
+  -H "bypass-tunnel-reminder: true" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"egglog_rewrite","arguments":{"program":"(datatype Math (Num i64) (Add Math Math)) (rewrite (Add (Num a) (Num b)) (Num (+ a b))) (let res (Add (Num 20) (Num 22))) (run 2) (extract res)"}}}'
+```
