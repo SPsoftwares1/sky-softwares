@@ -1,0 +1,31 @@
+name: Blight Ledger
+
+on:
+  push:
+    branches: ["blight/**"]
+    paths:
+      - "blight/engine/**"
+      - ".github/workflows/blight.yml"
+  pull_request:
+    paths:
+      - "blight/engine/**"
+      - ".github/workflows/blight.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: blight/engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --all
+      - run: cargo test --all-targets
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo build --release
