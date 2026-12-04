@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+mod calendar;
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
@@ -219,7 +220,7 @@ fn validate_date(value: &str) -> Result<(), LedgerError> {
     }
     let month: u8 = value[5..7].parse().map_err(|_| LedgerError::Invalid("invalid month".into()))?;
     let day: u8 = value[8..10].parse().map_err(|_| LedgerError::Invalid("invalid day".into()))?;
-    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) || !calendar::is_valid_iso_date(value) {
         return Err(LedgerError::Invalid(format!("invalid calendar date: {value}")));
     }
     Ok(())
