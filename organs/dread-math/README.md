@@ -48,3 +48,11 @@ must place the worker behind a supervisor with wall-clock, memory, request-size,
 and concurrency limits. The worker has no network or filesystem tools and does
 not update DreadMemory; it returns results for a separate verifier/controller
 to inspect.
+
+## Status
+
+This is the first symbolic organ prototype. Before production exposure, DK must
+wrap it in a supervisor that enforces execution deadlines, memory ceilings,
+bounded concurrency, cancellation, and structured audit records. A successful
+symbolic transformation is not automatically a formal proof; use Lean or a
+separate proof checker for claims requiring machine-checked guarantees.
