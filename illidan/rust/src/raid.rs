@@ -913,7 +913,7 @@ pub fn run_black_temple_trial<T: Clone>(
 
     #[test]
     fn kiljaeden_judge_stage_requires_mastery_verification() {
-        let trial = BlackTempleTrial {
+        let trial: BlackTempleTrial<i32> = BlackTempleTrial {
             trial: 4,
             inversion_depth: 1,
             shard_complexity: 1,
