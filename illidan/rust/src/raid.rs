@@ -13,6 +13,10 @@ pub enum RaidError {
     DuplicateShardId,
     MissingDependency,
     DependencyCycle,
+    ArithmeticOverflow,
+    InvalidPattern,
+    InsufficientPatternEvidence,
+    SearchStateLimitExceeded,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -467,4 +471,302 @@ mod tests {
         assert_eq!(anti.missing, vec![1, 3]);
         assert_eq!(anti.unexpected, vec![4]);
     }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PatternPrediction {
+    pub next_value: i128,
+    pub degree: u32,
+    pub difference_table: Vec<Vec<i128>>,
+}
+
+/// Akama Core: infer a next sequence value only when a finite-difference row
+/// has at least two equal observations. This returns a candidate, not proof
+/// that the generating process is polynomial.
+pub fn akama_predict(
+    sequence: &[i128],
+    max_degree: u32,
+) -> Result<PatternPrediction, RaidError> {
+    if sequence.len() < 2 {
+        return Err(RaidError::InsufficientPatternEvidence);
+    }
+
+    let mut table = vec![sequence.to_vec()];
+    while table.last().expect("initial row exists").len() > 1 {
+        let previous = table.last().expect("previous row exists");
+        let mut next = Vec::with_capacity(previous.len() - 1);
+        for pair in previous.windows(2) {
+            next.push(
+                pair[1]
+                    .checked_sub(pair[0])
+                    .ok_or(RaidError::ArithmeticOverflow)?,
+            );
+        }
+        table.push(next);
+    }
+
+    let last_degree = max_degree.min((sequence.len() - 2) as u32);
+    for degree in 0..=last_degree {
+        let row = &table[degree as usize];
+        if row.len() < 2 || !row.iter().all(|value| *value == row[0]) {
+            continue;
+        }
+
+        let mut next_value = 0_i128;
+        for difference_row in table.iter().take(degree as usize + 1) {
+            next_value = next_value
+                .checked_add(*difference_row.last().expect("difference row is nonempty"))
+                .ok_or(RaidError::ArithmeticOverflow)?;
+        }
+
+        return Ok(PatternPrediction {
+            next_value,
+            degree,
+            difference_table: table.into_iter().take(degree as usize + 1).collect(),
+        });
+    }
+
+    Err(RaidError::InsufficientPatternEvidence)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BranchOption {
+    pub id: u64,
+    pub score: u64,
+    pub cost: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BranchSelection {
+    pub selected_ids: Vec<u64>,
+    pub total_score: u64,
+    pub total_cost: u64,
+}
+
+fn better_selection(candidate: &BranchSelection, current: &BranchSelection) -> bool {
+    candidate.total_score > current.total_score
+        || (candidate.total_score == current.total_score
+            && (candidate.total_cost < current.total_cost
+                || (candidate.total_cost == current.total_cost
+                    && candidate.selected_ids < current.selected_ids)))
+}
+
+fn dominates(left: &BranchSelection, right: &BranchSelection) -> bool {
+    left.total_cost <= right.total_cost
+        && left.total_score >= right.total_score
+        && (left.total_cost < right.total_cost || left.total_score > right.total_score)
+}
+
+/// Illidari Council Array: bounded 0/1 multi-path optimization. Each branch
+/// has a score and compute cost. The optimizer returns the best feasible set.
+pub fn illidari_council_optimize(
+    options: &[BranchOption],
+    budget: u64,
+    max_states: usize,
+) -> Result<BranchSelection, RaidError> {
+    if max_states == 0 {
+        return Err(RaidError::SearchStateLimitExceeded);
+    }
+    let mut ids = BTreeSet::new();
+    for option in options {
+        if !ids.insert(option.id) {
+            return Err(RaidError::DuplicateShardId);
+        }
+    }
+
+    let empty = BranchSelection {
+        selected_ids: Vec::new(),
+        total_score: 0,
+        total_cost: 0,
+    };
+    let mut states = vec![empty.clone()];
+
+    for option in options {
+        let previous = states.clone();
+        let mut candidates = states;
+        for state in previous {
+            let Some(total_cost) = state.total_cost.checked_add(option.cost) else {
+                return Err(RaidError::ArithmeticOverflow);
+            };
+            if total_cost > budget {
+                continue;
+            }
+            let total_score = state
+                .total_score
+                .checked_add(option.score)
+                .ok_or(RaidError::ArithmeticOverflow)?;
+            let mut selected_ids = state.selected_ids;
+            selected_ids.push(option.id);
+            candidates.push(BranchSelection {
+                selected_ids,
+                total_score,
+                total_cost,
+            });
+        }
+
+        candidates.sort_by(|left, right| {
+            left.total_cost
+                .cmp(&right.total_cost)
+                .then_with(|| right.total_score.cmp(&left.total_score))
+                .then_with(|| left.selected_ids.cmp(&right.selected_ids))
+        });
+
+        let mut best_by_cost: BTreeMap<u64, BranchSelection> = BTreeMap::new();
+        for candidate in candidates {
+            match best_by_cost.get(&candidate.total_cost) {
+                Some(current) if !better_selection(&candidate, current) => {}
+                _ => {
+                    best_by_cost.insert(candidate.total_cost, candidate);
+                }
+            }
+        }
+
+        let mut frontier: Vec<BranchSelection> = Vec::new();
+        for candidate in best_by_cost.into_values() {
+            if frontier.iter().any(|current| dominates(current, &candidate)) {
+                continue;
+            }
+            frontier.retain(|current| !dominates(&candidate, current));
+            frontier.push(candidate);
+            if frontier.len() > max_states {
+                return Err(RaidError::SearchStateLimitExceeded);
+            }
+        }
+        states = frontier;
+    }
+
+    states
+        .into_iter()
+        .reduce(|best, candidate| {
+            if better_selection(&candidate, &best) {
+                candidate
+            } else {
+                best
+            }
+        })
+        .ok_or(RaidError::SearchStateLimitExceeded)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MuruPolicy {
+    pub difficulty_per_subsystem: f64,
+    pub overcharge_per_subsystem: u64,
+    pub max_overcharge: u64,
+    pub inversion_depth_per_subsystem: u32,
+    pub max_inversion_depth_bonus: u32,
+}
+
+impl Default for MuruPolicy {
+    fn default() -> Self {
+        Self {
+            difficulty_per_subsystem: 0.15,
+            overcharge_per_subsystem: 8,
+            max_overcharge: 256,
+            inversion_depth_per_subsystem: 1,
+            max_inversion_depth_bonus: 8,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MuruAmplification {
+    pub difficulty_multiplier: f64,
+    pub overcharge_budget: u64,
+    pub inversion_depth_bonus: u32,
+}
+
+/// M'uru Core: amplify difficulty, compute demand, and inversion depth as more
+/// raid subsystems become active. All outputs are capped by explicit policy.
+pub fn muru_amplify(
+    active_subsystems: u32,
+    policy: MuruPolicy,
+) -> Result<MuruAmplification, RaidError> {
+    if !policy.difficulty_per_subsystem.is_finite()
+        || policy.difficulty_per_subsystem < 0.0
+    {
+        return Err(RaidError::InvalidEscalationPolicy);
+    }
+
+    let difficulty_multiplier =
+        1.0 + policy.difficulty_per_subsystem * active_subsystems as f64;
+    if !difficulty_multiplier.is_finite() {
+        return Err(RaidError::EscalationOverflow);
+    }
+
+    let requested_overcharge = (active_subsystems as u64)
+        .checked_mul(policy.overcharge_per_subsystem)
+        .ok_or(RaidError::ArithmeticOverflow)?;
+    let requested_depth = active_subsystems
+        .checked_mul(policy.inversion_depth_per_subsystem)
+        .ok_or(RaidError::ArithmeticOverflow)?;
+
+    Ok(MuruAmplification {
+        difficulty_multiplier,
+        overcharge_budget: requested_overcharge.min(policy.max_overcharge),
+        inversion_depth_bonus: requested_depth.min(policy.max_inversion_depth_bonus),
+    })
+}
+
+
+    #[test]
+    fn akama_reconstructs_a_quadratic_sequence_from_differences() {
+        let prediction = akama_predict(&[1, 4, 9, 16], 2).unwrap();
+        assert_eq!(prediction.next_value, 25);
+        assert_eq!(prediction.degree, 2);
+    }
+
+    #[test]
+    fn akama_requires_repeated_difference_evidence() {
+        assert_eq!(
+            akama_predict(&[1, 4, 9], 0),
+            Err(RaidError::InsufficientPatternEvidence)
+        );
+    }
+
+    #[test]
+    fn council_selects_the_highest_value_feasible_branch_set() {
+        let result = illidari_council_optimize(
+            &[
+                BranchOption { id: 1, score: 8, cost: 5 },
+                BranchOption { id: 2, score: 7, cost: 4 },
+                BranchOption { id: 3, score: 6, cost: 3 },
+            ],
+            8,
+            64,
+        )
+        .unwrap();
+        assert_eq!(result.total_score, 13);
+        assert_eq!(result.total_cost, 8);
+        assert_eq!(result.selected_ids, vec![2, 3]);
+    }
+
+    #[test]
+    fn council_rejects_duplicate_ids_and_bounds_search() {
+        assert_eq!(
+            illidari_council_optimize(
+                &[BranchOption { id: 1, score: 1, cost: 1 },
+                  BranchOption { id: 1, score: 2, cost: 1 }],
+                2,
+                64,
+            ),
+            Err(RaidError::DuplicateShardId)
+        );
+        assert_eq!(
+            illidari_council_optimize(
+                &[BranchOption { id: 1, score: 1, cost: 1 },
+                  BranchOption { id: 2, score: 1, cost: 1 }],
+                2,
+                1,
+            ),
+            Err(RaidError::SearchStateLimitExceeded)
+        );
+    }
+
+    #[test]
+    fn muru_amplifies_and_caps_all_three_resources() {
+        let result = muru_amplify(10, MuruPolicy::default()).unwrap();
+        assert_eq!(result.difficulty_multiplier, 2.5);
+        assert_eq!(result.overcharge_budget, 80);
+        assert_eq!(result.inversion_depth_bonus, 8);
+    }
+
 }
