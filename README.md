@@ -75,10 +75,10 @@ python -m unittest discover -s organs/dread-math/tests -v
 Crypt stores a local JSON mission ledger. By default it uses `missions.json` in the current working directory; set `DK_CRYPT_FILE` to choose another path.
 
 ```sh
-cargo run -p crypt -- help
-cargo run -p crypt -- add "Implement a bounded worker queue"
-cargo run -p crypt -- list
-cargo run -p crypt -- complete 1
+cargo run -p crypt --bin crypt -- help
+cargo run -p crypt --bin crypt -- add "Implement a bounded worker queue"
+cargo run -p crypt --bin crypt -- list
+cargo run -p crypt --bin crypt -- complete 1
 ```
 
 The optional `mcp-serve` command starts an experimental service and requires deployment configuration, including `STRIPE_WEBHOOK_SECRET`. Do not expose it publicly without reviewing authentication, key storage, process isolation, rate limits, and deployment configuration. The endpoint and checkout URLs in older documentation are not a guarantee that a hosted service is currently available.
