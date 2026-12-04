@@ -4,7 +4,7 @@
   <strong>A systems-engineering laboratory for runtimes, native computing, and reproducible experiments.</strong>
 </p>
 
-Death Knight (DK) is an evolving polyglot engineering project: a Rust foundation, C++ performance experiments, a Zig bootstrap, a proposed mission language, and a software-first hardware research track. The ambition is broad; the implementation is intentionally staged.
+Death Knight (DK) is an evolving polyglot engineering project: a Rust foundation, Zig native kernels, retained C++ performance experiments, a proposed mission language, and a software-first hardware research track. The ambition is broad; the implementation is intentionally staged.
 
 **The rule: build it, test it, measure it, publish the evidence.** This repository distinguishes working code from scaffolds, designs, and future work.
 
@@ -19,6 +19,7 @@ DK is a practical place to explore systems problems across language boundaries: 
 | **Crypt · Rust** | <strong>Implemented MVP</strong> | CLI mission ledger plus DK-SUPPORTCRYPT incident triage, bounded read-only tools, PII-like redaction and six-point response evaluation; tests authored, execution not yet verified |
 | **Grave Scheduler · C++20** | <strong>Prototype</strong> | Thread-pool scaffold; task queue and shutdown; tests still needed |
 | **Rust / C++ benchmark** | <strong>Early experiment</strong> | Kernel comparison scaffold; methodology and CI validation being developed |
+| **DK Core 001 · Rust + Zig** | <strong>Native kernel MVP</strong> | Rust reference implementation, Zig C ABI kernel, parity tests and repeatable benchmark; CI verification pending |
 | **Rune · Zig** | <strong>Bootstrap</strong> | Minimal executable |
 | **DK Language (DKL)** | <strong>Specification</strong> | Mission DSL design and sample; parser not implemented |
 | **Dread Architecture** | <strong>Research roadmap</strong> | DDB software-board concept and simulation-first hardware/software co-design |
@@ -39,6 +40,27 @@ cargo run -- complete 1
 ```
 
 Crypt writes `missions.json` in the current directory by default. Set `DK_CRYPT_FILE` to change the ledger path.
+
+## DK Core 001 quick start
+
+The first native execution milestone is a wrapping u64 dot-product kernel with a Rust correctness reference and an optional Zig implementation behind a narrow C ABI. It is dependency-free and does not yet use GPU/NPU hardware.
+
+Rust reference:
+
+```sh
+cargo test -p dk-core
+cargo run --release -p dk-core --bin dk-bench -- 4096 1000
+```
+
+Zig and Rust FFI parity (see [build instructions](engines/zig/README.md)):
+
+```sh
+zig test engines/zig/src/lib.zig
+mkdir -p target/native
+zig build-lib engines/zig/src/lib.zig -O ReleaseFast -static -femit-bin=target/native/libdk_zig_engine.a
+RUSTFLAGS="-L native=target/native" cargo test -p dk-core --features zig-ffi
+RUSTFLAGS="-L native=target/native" cargo run --release -p dk-core --features zig-ffi --bin dk-bench -- 4096 1000
+```
 
 ## System map
 
@@ -80,7 +102,7 @@ The near-term effort is concentrated on the few milestones that unlock the most 
 
 - [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Development protocol](agents/DEVELOPMENT_PROTOCOL.md) · [DK-SUPPORTCRYPT](crypt/DK_SUPPORTCRYPT.md)
 - [Pattern Atlas](docs/PATTERN_ATLAS.md) · [Employment Engine](docs/EMPLOYMENT_ENGINE.md)
-- [DK Language specification](dk-lang/DKL_SPEC.md) · [Polyglot ABI](polyglot/ABI.md)
+- [DK Core 001](docs/DK_CORE_001.md) · [DK Language specification](dk-lang/DKL_SPEC.md) · [Polyglot ABI](polyglot/ABI.md)
 - [Dread Architecture](docs/DREAD_ARCHITECTURE.md) · [Computational Organs](docs/COMPUTATIONAL_ORGANS.md) · [C++ performance roadmap](docs/CPP_PERFORMANCE_ORGAN_ROADMAP.md) · [Portfolio readiness audit](docs/PORTFOLIO_READINESS.md)\n- [Benchmark methodology and run instructions](benchmark/README.md)
 
 ## Trust and quality principles
