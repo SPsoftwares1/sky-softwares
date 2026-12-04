@@ -1,12 +1,14 @@
 use illidan_math::engine::{execute, IllidanConfig, IllidanError};
 use illidan_math::lifting::exhaustive_roots;
+use illidan_math::null_byte::NullByteTree;
 use std::env;
 use std::process::ExitCode;
 
 fn usage() -> &'static str {
-    "Illidan — Dual-Glaive + Black Temple execution engine
+    "Illidan — Null-Byte Core, Dual-Glaive + Black Temple execution engine
 
 USAGE:
+  illidan null-core [--prime=2 --depth=8 --max-nodes=100000]
   illidan solve [--name=value ...]
 
 POLYNOMIAL:
@@ -241,6 +243,51 @@ fn run(args: CliArgs) -> Result<(), String> {
     Ok(())
 }
 
+
+fn run_null_core<I>(arguments: I) -> Result<(), String>
+where
+    I: IntoIterator<Item = String>,
+{
+    let mut prime = 2_u64;
+    let mut depth = 8_u32;
+    let mut max_nodes = 100_000_u64;
+    let mut seen = std::collections::BTreeSet::new();
+
+    for argument in arguments {
+        let (name, value) = argument
+            .split_once('=')
+            .ok_or_else(|| format!("expected --name=value, received: {argument}"))?;
+        if !seen.insert(name.to_string()) {
+            return Err(format!("{name} may only be supplied once"));
+        }
+        match name {
+            "--prime" => prime = parse_value(name, value)?,
+            "--depth" => depth = parse_value(name, value)?,
+            "--max-nodes" => max_nodes = parse_value(name, value)?,
+            _ => return Err(format!("unknown null-core option: {name}")),
+        }
+    }
+
+    let tree = NullByteTree::expand(prime, depth, max_nodes)
+        .map_err(|error| format!("Null-Byte Core rejected expansion: {error:?}"))?;
+    let shards = tree.left_glaive();
+    let reconstructed = tree.right_glaive(&shards)
+        .map_err(|error| format!("Right Glaive reconstruction failed: {error:?}"))?;
+
+    println!("THE BETRAYER / NULL-BYTE CORE");
+    println!("origin: 0x{:02x}", tree.root);
+    println!("prime: {}", tree.prime);
+    println!("depth: {}", tree.depth);
+    println!("node_count: {}", tree.nodes.len());
+    println!("leaf_count: {}", reconstructed.len());
+    println!("leaf_modulus: {}", tree.nodes.last().map(|node| node.modulus).unwrap_or(1));
+    println!("left_glaive_shards: {}", shards.len());
+    println!("right_glaive_verified: true");
+    println!("residue_shell: {:?}", reconstructed);
+    println!("result: NULL_BYTE_CORE_RECONSTRUCTED");
+    Ok(())
+}
+
 fn main() -> ExitCode {
     let mut arguments = env::args().skip(1);
     let Some(command) = arguments.next() else {
@@ -252,8 +299,22 @@ fn main() -> ExitCode {
         print!("{}", usage());
         return ExitCode::SUCCESS;
     }
+    if command == "null-core" {
+        let raw: Vec<String> = arguments.collect();
+        if raw.iter().any(|argument| argument == "--help") {
+            print!("Null-Byte Core options: --prime=2 --depth=8 --max-nodes=100000\\n");
+            return ExitCode::SUCCESS;
+        }
+        return match run_null_core(raw) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("error: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if command != "solve" {
-        eprintln!("unknown command: {command}\n\n{}", usage());
+        eprintln!("unknown command: {command}\\n\\n{}", usage());
         return ExitCode::from(2);
     }
 
