@@ -20,7 +20,7 @@ pub enum LiftError {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LiftConfig {
-    /// Maximum number of polynomial evaluations, including rejected branches.
+    /// Maximum number of polynomial evaluations across both glaives.
     pub max_nodes: u64,
     /// Maximum number of surviving residue classes at any precision.
     pub max_candidates: usize,
@@ -87,7 +87,10 @@ pub struct LiftReport {
     pub shards: Vec<Shard>,
     pub levels: Vec<LevelStats>,
     pub transitions: Vec<Transition>,
+    /// Candidate residue nodes explored by the Left Glaive.
     pub nodes_visited: u64,
+    /// Polynomial evaluations performed by both glaives.
+    pub polynomial_evaluations: u64,
 }
 
 fn polynomial_mod(coefficients: &[i128], x: u64, modulus: u64) -> u64 {
@@ -156,6 +159,7 @@ pub fn solve_congruence(
     let mut levels = Vec::new();
     let mut transitions = Vec::new();
     let mut nodes_visited = 0_u64;
+    let mut polynomial_evaluations = 0_u64;
 
     transition(&mut transitions, 0, CycleState::Idle, CycleState::InversionPrep);
 
@@ -176,6 +180,7 @@ pub fn solve_congruence(
             levels,
             transitions,
             nodes_visited,
+            polynomial_evaluations: 0,
         });
     }
 
@@ -203,15 +208,16 @@ pub fn solve_congruence(
         for &parent in &frontier {
             let mut children_for_parent = 0_u64;
             for digit in 0..p {
-                if nodes_visited >= config.max_nodes {
-                    return Err(LiftError::NodeBudgetExceeded);
-                }
                 let candidate = parent
                     .checked_add(digit.checked_mul(modulus).ok_or(LiftError::PrecisionOverflow)?)
                     .ok_or(LiftError::PrecisionOverflow)?;
                 nodes_visited += 1;
 
                 // Left Glaive: the anti-feature is the exact modular residual.
+                if polynomial_evaluations >= config.max_nodes {
+                    return Err(LiftError::NodeBudgetExceeded);
+                }
+                polynomial_evaluations += 1;
                 let observed = polynomial_mod(coefficients, candidate, next_modulus);
                 let residual = ((observed as u128 + next_modulus as u128
                     - target_residue as u128)
@@ -222,6 +228,10 @@ pub fn solve_congruence(
                 }
 
                 // Right Glaive: reconstruct the value and independently verify.
+                if polynomial_evaluations >= config.max_nodes {
+                    return Err(LiftError::NodeBudgetExceeded);
+                }
+                polynomial_evaluations += 1;
                 let reconstructed = polynomial_mod(coefficients, candidate, next_modulus);
                 if reconstructed != target_residue {
                     rejected_digits += 1;
@@ -298,6 +308,7 @@ pub fn solve_congruence(
         levels,
         transitions,
         nodes_visited,
+        polynomial_evaluations,
     })
 }
 
@@ -353,6 +364,7 @@ mod tests {
         assert_eq!(report.modulus, 4_096);
         assert_eq!(report.roots, vec![5]);
         assert_eq!(report.nodes_visited, 24);
+        assert_eq!(report.polynomial_evaluations, 36);
         assert_eq!(
             exhaustive_roots(&[-5, 1], 0, 2, 12, 4_096).unwrap(),
             report.roots
