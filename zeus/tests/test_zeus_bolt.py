@@ -2,16 +2,15 @@ import unittest
 
 from zeus_bolt import (
     Ability, ChargeStack, MissionNode, State, ZeusBolt, allocate_context,
-    cyclopes_review, greek_numeral, validate_kosmos,
+    cyclopes_review, greek_numeral, route_capability, validate_kosmos,
 )
 
 
 class ZeusBoltTests(unittest.TestCase):
     def test_three_charges_trigger_full_keraunos(self):
         bolt = ZeusBolt("α")
-        bolt.observe("intent", "e1", 0.0)
-        bolt.observe("repo_evidence", "e2", 1.0)
-        bolt.observe("test_plan", "e3", 2.0)
+        for i, t in enumerate((0.0, 1.0, 2.0)):
+            bolt.observe("evidence", f"e{i}", t)
         self.assertEqual(State.STRIKE_READY, bolt.state)
         result = bolt.ability(Ability.DETONATE_CHARGE, now=2.1, safe=True)
         self.assertTrue(result["authorized"])
@@ -21,8 +20,7 @@ class ZeusBoltTests(unittest.TestCase):
         bolt = ZeusBolt("β")
         for i, t in enumerate((0.0, 1.0, 2.0)):
             bolt.observe("evidence", f"e{i}", t)
-        result = bolt.ability(Ability.DETONATE_CHARGE, now=7.01, safe=True)
-        self.assertFalse(result["authorized"])
+        self.assertFalse(bolt.ability(Ability.DETONATE_CHARGE, now=7.01, safe=True)["authorized"])
 
     def test_dike_gate_blocks_unsafe_strike(self):
         bolt = ZeusBolt("γ")
@@ -58,6 +56,11 @@ class ZeusBoltTests(unittest.TestCase):
         self.assertEqual(["a", "b", "c"], validate_kosmos([
             MissionNode("c", ("b",)), MissionNode("b", ("a",)), MissionNode("a")
         ]))
+
+    def test_astrape_allowlists_capabilities(self):
+        self.assertEqual("symbolic.egglog", route_capability("egglog_rewrite"))
+        with self.assertRaisesRegex(ValueError, "rejects undeclared"):
+            route_capability("shell_exec")
 
     def test_dike_requires_all_verification_checks(self):
         bolt = ZeusBolt("ϛ")
