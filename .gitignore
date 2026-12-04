@@ -12,3 +12,5 @@ missions.json
 memory.db
 *.egg-info/
 __pycache__/
+*.db-shm
+*.db-wal
