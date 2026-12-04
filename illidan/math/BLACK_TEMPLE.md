@@ -42,3 +42,23 @@ cargo test --all-targets
 ```
 
 These are the first five deterministic raid components. Akama sequence reconstruction, Illidari Council multi-path optimization, and M'uru cross-subsystem amplification are not represented as implemented yet.
+## Additional raid components
+
+| Raid component | Computational role | Implementation |
+|---|---|---|
+| Akama Core | Reconstruct partially hidden multi-step patterns | `raid::akama_predict`: bounded finite-difference extrapolation; emits a candidate only when a difference row has at least two equal observations |
+| Illidari Council Array | Optimize among competing compute paths | `raid::illidari_council_optimize`: bounded 0/1 score-versus-cost optimizer with Pareto pruning |
+| M'uru Core | Amplify difficulty, overcharge demand, and inversion depth across active subsystems | `raid::muru_amplify`: policy-driven, capped amplification |
+
+Akama's sequence extrapolation is a hypothesis about the next value, not proof of the generating rule; callers must validate it against held-out constraints. The Council optimizer is an implementation choice for the PDF's multi-path branching role. M'uru's numerical defaults are engineering defaults, not values specified by the PDF; callers can supply a different policy.
+
+## Kil'jaeden directive path
+
+Kil'jaeden's four-stage escalation emits typed directives consumed by the trial controller:
+
+1. Observer and Tempter: reject obvious paths and anticipate deception.
+2. Hunter and Strategist: track dependencies and reconstruct from verified shards.
+3. Corruptor and Escalator: anticipate deception, increase inversion depth, and respect resource limits.
+4. Judge: reconstruct from verified shards, respect limits, and prove mastery before completion.
+
+These directives are executable policy data. They are not a language model and do not generate natural-language commands.
