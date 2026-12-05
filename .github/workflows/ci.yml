@@ -94,6 +94,16 @@ jobs:
         env:
           PYTHONPATH: organs/shadow-engineering
         run: python -m shadow.cli plan organs/shadow-engineering/examples/mission.json
+      - name: Test MechBot digital robotics and J-ROBOL
+        env:
+          PYTHONPATH: organs/mechbot
+        run: python -m unittest discover -s organs/mechbot/tests -v
+      - name: Smoke-test MechBot chassis and manifest
+        env:
+          PYTHONPATH: organs/mechbot
+        run: |
+          python -m mechbot.cli --config organs/mechbot/examples/mechbot_config.txt --data-dir /tmp/mechbot-ci inspect
+          python -m mechbot.cli compile organs/mechbot/examples/poseidons_galleon.jrb
 
   dread-math:
     runs-on: ubuntu-latest
