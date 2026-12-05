@@ -125,7 +125,7 @@ class BlightEngine:
         if executable is None:
             raise BlightError(f"required executable not found: {command[0]}")
         env = {"PATH": os.environ.get("PATH", ""), "HOME": os.environ.get("HOME", ""),
-               "CI": "1", "PYTHONUNBUFFERED": "1"}
+               "CI": "1", "PYTHONUNBUFFERED": "1",\n               "PYTHONPATH": str(self.root / "organs" / "blight")}
         completed = subprocess.run([executable, *command[1:]], cwd=self.root, env=env,
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, timeout=timeout, check=False)
