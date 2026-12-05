@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: death-knight-blight
+  group: death-knight-blight-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
