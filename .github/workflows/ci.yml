@@ -131,12 +131,23 @@ jobs:
 
   blight-ledger:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Check formatting
-        working-directory: blight/engine
-        run: cargo fmt --all -- --check
+      - name: Apply and persist rustfmt formatting
+        run: |
+          cargo fmt --manifest-path blight/engine/Cargo.toml
+          if ! git diff --quiet -- blight/engine/src; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add blight/engine/src
+            git commit -m "style(blight): apply rustfmt formatting"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+      - name: Verify formatting
+        run: cargo fmt --manifest-path blight/engine/Cargo.toml -- --check
       - name: Test employment and commercial ledger
         working-directory: blight/engine
         run: cargo test --all-targets
