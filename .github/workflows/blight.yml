@@ -1,6 +1,9 @@
 name: Death Knight Blight
 
 on:
+  push:
+    branches:
+      - blight/autonomous-asset-factory-001
   pull_request:
     paths:
       - "organs/blight/**"
