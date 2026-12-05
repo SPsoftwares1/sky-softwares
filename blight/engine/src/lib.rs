@@ -162,7 +162,7 @@ impl NewOpportunity {
                     let primary_source = self.evidence.iter()
                         .any(|item| item.level == EvidenceLevel::Primary);
                     let compensation_present = job.pay_range.as_ref()
-                        .map_or(false, |value| !value.trim().is_empty());
+                        .is_some_and(|value| !value.trim().is_empty());
                     if !job.remote_us_eligibility_verified
                         || !job.employer_source_verified
                         || !job.compensation_verified
