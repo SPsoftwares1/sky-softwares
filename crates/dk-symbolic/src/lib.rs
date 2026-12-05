@@ -576,3 +576,5 @@ mod tests {
         assert_eq!(result.proof.len(), 511);
     }
 }
+
+pub mod mission;
