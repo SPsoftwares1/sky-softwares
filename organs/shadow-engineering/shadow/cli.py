@@ -43,6 +43,8 @@ def main() -> None:
         result = plan_mission(mission)
         result["verification"] = verify_mission_plan(result)
         print(json.dumps(result, indent=2))
+        if not result["verification"]["passed"]:
+            raise SystemExit(1)
     elif args.command == "init-ledger":
         db = connect(args.database)
         db.close()
