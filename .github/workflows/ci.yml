@@ -2,7 +2,7 @@ name: DK CI
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
   pull_request:
 
 jobs:
@@ -116,3 +116,62 @@ jobs:
         run: python -m pip install -e ./organs/dread-math
       - name: Test symbolic engine and parser boundary
         run: python -m unittest discover -s organs/dread-math/tests -v
+
+  blight-ledger:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Check formatting
+        working-directory: blight/engine
+        run: cargo fmt --all -- --check
+      - name: Test employment and commercial ledger
+        working-directory: blight/engine
+        run: cargo test --all-targets
+      - name: Lint ledger
+        working-directory: blight/engine
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Build ledger CLI
+        working-directory: blight/engine
+        run: cargo build --release
+
+  blight-asset-factory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test deterministic asset factory
+        env:
+          PYTHONPATH: organs/blight
+        run: python -m unittest discover -s organs/blight/tests -v
+
+  illidan-rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test p-adic, inversion, Null-Byte Core and Black Temple
+        working-directory: illidan/rust
+        run: cargo test --all-targets
+      - name: Smoke-test Dual-Glaive inversion
+        working-directory: illidan/rust
+        run: cargo run --release --bin illidan -- solve --coeff=-5,1 --target=0 --prime=2 --precision=12 --compare-exhaustive=true
+      - name: Smoke-test Black Temple Judge
+        working-directory: illidan/rust
+        run: cargo run --release --bin illidan -- solve --trial=4 --mastery-verified=true --sequence=1,4,9,16 --max-sequence-degree=2
+      - name: Smoke-test Null-Byte Core
+        working-directory: illidan/rust
+        run: cargo run --release --bin illidan -- null-core --prime=2 --depth=3 --max-nodes=15
+
+  illidan-zig:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.13.0
+      - name: Test Illidan numeric and symbolic kernels
+        working-directory: illidan/zig
+        run: zig test src/root.zig
