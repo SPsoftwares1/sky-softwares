@@ -44,19 +44,28 @@ def main() -> None:
         result["verification"] = verify_mission_plan(result)
         print(json.dumps(result, indent=2))
     elif args.command == "init-ledger":
-        with connect(args.database):
-            pass
+        db = connect(args.database)
+        db.close()
         print(f"Initialized evidence ledger: {args.database}")
     elif args.command == "evidence":
-        with connect(args.database) as db:
+        db = connect(args.database)
+        try:
             print(json.dumps(list_evidence(db, args.mission), indent=2))
+        finally:
+            db.close()
     elif args.command == "record":
-        with connect(args.database) as db:
+        db = connect(args.database)
+        try:
             digest = record(db, args.mission, args.capability, args.artifact, args.verification)
+        finally:
+            db.close()
         print(json.dumps({"sha256": digest, "verification": args.verification}, indent=2))
     elif args.command == "verify-evidence":
-        with connect(args.database) as db:
+        db = connect(args.database)
+        try:
             passed = verify_record(db, args.evidence_id)
+        finally:
+            db.close()
         print(json.dumps({"evidence_id": args.evidence_id, "passed": passed}, indent=2))
         if not passed:
             raise SystemExit(1)
