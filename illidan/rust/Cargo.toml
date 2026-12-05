@@ -1,0 +1,18 @@
+[package]
+name = "illidan-math"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Finite p-adic arithmetic and inversion-first experiments"
+
+[lib]
+name = "illidan_math"
+path = "src/lib.rs"
+
+[[bin]]
+name = "illidan"
+path = "src/main.rs"
+
+[dependencies]
+
+[workspace]

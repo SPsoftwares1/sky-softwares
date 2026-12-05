@@ -1,0 +1,59 @@
+name: Death Knight Blight
+
+on:
+  push:
+    branches:
+      - blight/autonomous-asset-factory-001
+  pull_request:
+    paths:
+      - "organs/blight/**"
+      - ".github/workflows/blight.yml"
+  workflow_dispatch:
+    inputs:
+      publish_stripe:
+        description: Create Stripe products and payment links (requires STRIPE_SECRET_KEY)
+        required: false
+        type: boolean
+        default: false
+  schedule:
+    - cron: "17 14 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: death-knight-blight-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  build-assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test Blight engine
+        env:
+          PYTHONPATH: organs/blight
+        run: python -m unittest discover -s organs/blight/tests -v
+      - name: Build and register assets
+        if: github.event_name != 'pull_request'
+        env:
+          PYTHONPATH: organs/blight
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+        run: |
+          if [[ "${{ inputs.publish_stripe }}" == "true" || "${{ vars.BLIGHT_PUBLISH_STRIPE }}" == "true" ]]; then
+            python -m blight.cli --publish-stripe
+          else
+            python -m blight.cli
+          fi
+      - name: Preserve generated packages
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: blight-assets-${{ github.run_number }}
+          path: build/blight/artifacts/
+          if-no-files-found: warn
+          retention-days: 30

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "jobs": [{
+    "id": "blight-engine",
+    "name": "Death Knight Blight Asset Factory",
+    "description": "Automated build, verification, packaging and asset registry for Death Knight software.",
+    "commands": [["python", "-m", "unittest", "discover", "-s", "organs/blight/tests", "-v"]],
+    "deliverables": ["organs/blight/blight", "organs/blight/tests", "organs/blight/jobs.json"],
+    "price_amount": 4900,
+    "currency": "usd",
+    "timeout_seconds": 300
+  }]
+}
