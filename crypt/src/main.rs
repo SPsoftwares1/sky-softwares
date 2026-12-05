@@ -1,4 +1,5 @@
 mod mcp_server;
+mod mechbot_crypt;
 use serde::{Deserialize, Serialize};
 use std::{env, fs, io, path::PathBuf, time::{SystemTime, UNIX_EPOCH}};
 
