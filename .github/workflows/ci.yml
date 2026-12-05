@@ -112,6 +112,14 @@ jobs:
         env:
           PYTHONPATH: organs/destro-warlock
         run: python -m destro.cli search --limit 5 --output /tmp/destro-fleet-search.json
+      - name: Test Destro to Isaac Sim fleet manifest bridge
+        env:
+          PYTHONPATH: organs/destro-warlock:organs/destro-isaac-bridge
+        run: python -m unittest discover -s organs/destro-isaac-bridge/tests -v
+      - name: Export MechBot Isaac Sim fleet manifest
+        env:
+          PYTHONPATH: organs/destro-warlock:organs/destro-isaac-bridge
+        run: python -m destro_isaac.cli --output /tmp/mechbot-isaac-fleet.json
 
   dread-math:
     runs-on: ubuntu-latest
