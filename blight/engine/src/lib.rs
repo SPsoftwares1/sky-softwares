@@ -88,6 +88,14 @@ pub struct EmploymentOpportunity {
     pub pay_range: Option<String>,
     pub remote_scope: String,
     pub experience_requirement: Option<String>,
+    #[serde(default)]
+    pub remote_us_eligibility_verified: bool,
+    #[serde(default)]
+    pub employer_source_verified: bool,
+    #[serde(default)]
+    pub compensation_verified: bool,
+    #[serde(default)]
+    pub experience_requirement_verified: bool,
     pub employment_type: EmploymentType,
     pub application_status: ApplicationStatus,
 }
@@ -150,6 +158,23 @@ impl NewOpportunity {
                 require_text("employer", &job.employer)?;
                 require_text("role", &job.role)?;
                 require_text("remote_scope", &job.remote_scope)?;
+                if job.application_status == ApplicationStatus::ReadyToApply {
+                    let primary_source = self.evidence.iter()
+                        .any(|item| item.level == EvidenceLevel::Primary);
+                    let compensation_present = job.pay_range.as_ref()
+                        .is_some_and(|value| !value.trim().is_empty());
+                    if !job.remote_us_eligibility_verified
+                        || !job.employer_source_verified
+                        || !job.compensation_verified
+                        || !job.experience_requirement_verified
+                        || !compensation_present
+                        || !primary_source
+                    {
+                        return Err(LedgerError::Invalid(
+                            "READY_TO_APPLY requires verified US-remote eligibility, employer source, compensation, experience requirements, a pay range, and primary-source evidence".into(),
+                        ));
+                    }
+                }
             }
             OpportunityKind::Commercial(deal) => {
                 require_text("buyer", &deal.buyer)?;
@@ -353,6 +378,10 @@ mod tests {
                 pay_range: Some("$45,000-$50,000".into()),
                 remote_scope: "Remote US; state eligibility must be confirmed".into(),
                 experience_requirement: None,
+                remote_us_eligibility_verified: false,
+                employer_source_verified: false,
+                compensation_verified: false,
+                experience_requirement_verified: false,
                 employment_type: EmploymentType::FullTime,
                 application_status: ApplicationStatus::New,
             }),
@@ -403,6 +432,27 @@ mod tests {
         assert_eq!(records.len(), 1);
         assert_eq!(records[0].stage, Stage::Extract);
         let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn ready_to_apply_requires_all_employment_evidence_gates() {
+        let mut item = sample();
+        if let OpportunityKind::Employment(ref mut job) = item.kind {
+            job.application_status = ApplicationStatus::ReadyToApply;
+        }
+        let error = item.validate().unwrap_err().to_string();
+        assert!(error.contains("verified US-remote eligibility"));
+
+        if let OpportunityKind::Employment(ref mut job) = item.kind {
+            job.remote_us_eligibility_verified = true;
+            job.employer_source_verified = true;
+            job.compensation_verified = true;
+            job.experience_requirement_verified = true;
+        }
+        assert!(item.validate().is_ok());
+
+        item.evidence[0].level = EvidenceLevel::Unverified;
+        assert!(item.validate().is_err());
     }
 
     #[test]
