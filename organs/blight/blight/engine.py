@@ -56,6 +56,7 @@ class BlightEngine:
     """Deterministic build/test/package engine; it never executes shell strings."""
     def __init__(self, root: Path, database: Path, output: Path, timeout_seconds: int = 900):
         self.root = root.resolve()
+        self.timeout_seconds = timeout_seconds
         self.database = (self.root / database).resolve() if not database.is_absolute() else database.resolve()
         self.output = (self.root / output).resolve() if not output.is_absolute() else output.resolve()
         for path in (self.database, self.output):
