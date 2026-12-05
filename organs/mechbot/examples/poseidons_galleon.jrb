@@ -1,0 +1,19 @@
+// MechBot J-ROBOL: Poseidon's Galleon
+LOAD_MODULE "nemoclaw.openshell_guardrails"
+LOAD_MODULE "waveshare.rover_drive"
+LOAD_MODULE "mechbot.digital_sentry"
+LOAD_MODULE "mechbot.supply_node"
+LOAD_MODULE "mechbot.conduit_pair"
+BUILD Galleon_Mobile_Fortress {
+    CHASSIS: "Waveshare_Metal_4WD"
+    BRAIN: "Local_Model_Provider"
+    STORAGE: "Europa_NAS_SSD"
+    STORM Hybrid_Mission {
+        SENTRY.Observe()
+        DISPENSER.Serve()
+        TELEPORTER.Sync()
+        WRENCH.Require_Operator_Approval()
+        BLINK.Restore_Last_Safe_Anchor()
+        THUNDER -> "MechBot hybrid mission plan validated."
+    }
+}

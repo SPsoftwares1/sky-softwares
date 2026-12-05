@@ -1,0 +1,5 @@
+{
+  "name": "Necropolis Mission 001 - Evidence-to-Execution",
+  "outcome": "Turn an engineering objective into a dependency-ordered, tested artifact with traceable evidence.",
+  "role_tracks": ["fdse", "fdai", "deployment", "infra", "reliability", "data", "query", "security"]
+}

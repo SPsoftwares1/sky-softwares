@@ -1,0 +1,18 @@
+[package]
+name = "dk-symbolic"
+version = "0.1.0"
+edition = "2021"
+description = "Bounded deterministic Horn-rule inference for the Death Knight runtime"
+license = "MIT"
+
+[lib]
+name = "dk_symbolic"
+path = "src/lib.rs"
+
+[features]
+default = []
+zig-ffi = []
+
+[[bin]]
+name = "dk-symbolic-bench"
+path = "src/bin/dk-symbolic-bench.rs"

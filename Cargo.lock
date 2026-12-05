@@ -75,6 +75,10 @@ name = "dk-core"
 version = "0.1.0"
 
 [[package]]
+name = "dk-symbolic"
+version = "0.1.0"
+
+[[package]]
 name = "dread-bench"
 version = "0.1.0"
 

@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
 
 jobs:
   rust:
@@ -14,8 +13,16 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Test Rust workspace
         run: cargo test --workspace
+      - name: Lint symbolic runtime
+        run: cargo clippy -p dk-symbolic --all-targets -- -D warnings
       - name: Run Rust benchmark smoke test
         run: cargo run --release --manifest-path benchmark/rust/Cargo.toml -- 256 10
+      - name: Run Rust symbolic benchmark smoke test
+        run: cargo run --release -p dk-symbolic --bin dk-symbolic-bench -- 1024 3
+      - name: Run symbolic policy example
+        run: cargo run -p dk-symbolic --example agent_policy
+      - name: Run SHADOW mission policy example
+        run: cargo run -p dk-symbolic --example death_knight_mission
 
   zig:
     runs-on: ubuntu-latest
@@ -34,6 +41,14 @@ jobs:
         env:
           RUSTFLAGS: -L native=${{ github.workspace }}/target/native
         run: cargo test -p dk-core --features zig-ffi
+      - name: Test symbolic Rust to Zig parity
+        env:
+          RUSTFLAGS: -L native=${{ github.workspace }}/target/native
+        run: cargo test -p dk-symbolic --features zig-ffi
+      - name: Run symbolic Zig benchmark smoke test
+        env:
+          RUSTFLAGS: -L native=${{ github.workspace }}/target/native
+        run: cargo run --release -p dk-symbolic --features zig-ffi --bin dk-symbolic-bench -- 1024 3
       - name: Run native kernel benchmark smoke test
         env:
           RUSTFLAGS: -L native=${{ github.workspace }}/target/native
@@ -43,13 +58,52 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Configure
+      - name: Configure benchmark
         run: cmake -S benchmark/cpp -B build
-      - name: Build
+      - name: Build benchmark
         run: cmake --build build --config Release
       - name: Run C++ benchmark smoke test
         run: ./build/dread_cpp_bench 256 10
+      - name: Configure Grave Scheduler
+        run: cmake -S grave-scheduler/cpp -B build-grave -DCMAKE_BUILD_TYPE=Release
+      - name: Build Grave Scheduler
+        run: cmake --build build-grave --config Release
+      - name: Test bounded Grave Scheduler
+        run: ctest --test-dir build-grave --output-on-failure
 
+  engineering-organs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test CPU Hunter
+        env:
+          PYTHONPATH: organs/cpu-hunter
+        run: python -m unittest discover -s organs/cpu-hunter/tests -v
+      - name: Test SHADOW mission planner and evidence ledger
+        env:
+          PYTHONPATH: organs/shadow-engineering
+        run: python -m unittest discover -s organs/shadow-engineering/tests -v
+      - name: Validate SHADOW capability graph
+        env:
+          PYTHONPATH: organs/shadow-engineering
+        run: python -m shadow.cli check-ontology
+      - name: Compile SHADOW mission work packages
+        env:
+          PYTHONPATH: organs/shadow-engineering
+        run: python -m shadow.cli plan organs/shadow-engineering/examples/mission.json
+      - name: Test MechBot digital robotics and J-ROBOL
+        env:
+          PYTHONPATH: organs/mechbot
+        run: python -m unittest discover -s organs/mechbot/tests -v
+      - name: Smoke-test MechBot chassis and manifest
+        env:
+          PYTHONPATH: organs/mechbot
+        run: |
+          python -m mechbot.cli --config organs/mechbot/examples/mechbot_config.txt --data-dir /tmp/mechbot-ci inspect
+          python -m mechbot.cli compile organs/mechbot/examples/poseidons_galleon.jrb
 
   dread-math:
     runs-on: ubuntu-latest
