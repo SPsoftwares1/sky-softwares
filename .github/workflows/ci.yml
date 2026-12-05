@@ -21,6 +21,8 @@ jobs:
         run: cargo run --release -p dk-symbolic --bin dk-symbolic-bench -- 1024 3
       - name: Run symbolic policy example
         run: cargo run -p dk-symbolic --example agent_policy
+      - name: Run SHADOW mission policy example
+        run: cargo run -p dk-symbolic --example death_knight_mission
 
   zig:
     runs-on: ubuntu-latest
@@ -56,12 +58,42 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Configure
+      - name: Configure benchmark
         run: cmake -S benchmark/cpp -B build
-      - name: Build
+      - name: Build benchmark
         run: cmake --build build --config Release
       - name: Run C++ benchmark smoke test
         run: ./build/dread_cpp_bench 256 10
+      - name: Configure Grave Scheduler
+        run: cmake -S grave-scheduler/cpp -B build-grave -DCMAKE_BUILD_TYPE=Release
+      - name: Build Grave Scheduler
+        run: cmake --build build-grave --config Release
+      - name: Test bounded Grave Scheduler
+        run: ctest --test-dir build-grave --output-on-failure
+
+  engineering-organs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test CPU Hunter
+        env:
+          PYTHONPATH: organs/cpu-hunter
+        run: python -m unittest discover -s organs/cpu-hunter/tests -v
+      - name: Test SHADOW mission planner and evidence ledger
+        env:
+          PYTHONPATH: organs/shadow-engineering
+        run: python -m unittest discover -s organs/shadow-engineering/tests -v
+      - name: Validate SHADOW capability graph
+        env:
+          PYTHONPATH: organs/shadow-engineering
+        run: python -m shadow.cli check-ontology
+      - name: Compile SHADOW mission work packages
+        env:
+          PYTHONPATH: organs/shadow-engineering
+        run: python -m shadow.cli plan organs/shadow-engineering/examples/mission.json
 
   dread-math:
     runs-on: ubuntu-latest
