@@ -150,12 +150,25 @@ impl NullByteTree {
             if let Some(parent_id) = node.parent_id {
                 let parent = self.nodes.get(usize::try_from(parent_id).map_err(|_| NullCoreError::InvalidLineage)?)
                     .ok_or(NullCoreError::InvalidLineage)?;
-                if node.residue % parent.modulus != parent.residue
-                    || node.modulus != parent.modulus.checked_mul(self.prime).ok_or(NullCoreError::InvalidLineage)?
+                let expected_modulus = parent.modulus.checked_mul(self.prime)
+                    .ok_or(NullCoreError::InvalidLineage)?;
+                let expected_offset = node.digit.checked_mul(parent.modulus)
+                    .ok_or(NullCoreError::InvalidLineage)?;
+                let expected_residue = parent.residue.checked_add(expected_offset)
+                    .ok_or(NullCoreError::InvalidLineage)?;
+                if parent.id >= node.id
+                    || node.depth != parent.depth.checked_add(1).ok_or(NullCoreError::InvalidLineage)?
+                    || node.digit >= self.prime
+                    || node.residue != expected_residue
+                    || node.residue % parent.modulus != parent.residue
+                    || node.modulus != expected_modulus
                 {
                     return Err(NullCoreError::InvalidLineage);
                 }
-            } else if node.id != 0 || node.residue != 0 || node.modulus != 1 {
+            } else if node.id != 0 || node.digit != 0 || node.depth != 0
+                || node.residue != 0 || node.modulus != 1
+                || node.valuation_from_void.is_some()
+            {
                 return Err(NullCoreError::InvalidLineage);
             }
         }
@@ -213,6 +226,19 @@ mod tests {
         let mut shards = tree.left_glaive();
         shards[3].residue ^= 1;
         assert_eq!(tree.right_glaive(&shards), Err(NullCoreError::InvalidLineage));
+    }
+
+    #[test]
+    fn right_glaive_rejects_internally_inconsistent_digit_and_depth() {
+        let mut bad_digit = NullByteTree::expand(2, 2, 7).unwrap();
+        bad_digit.nodes[4].digit = 2;
+        let shards = bad_digit.left_glaive();
+        assert_eq!(bad_digit.right_glaive(&shards), Err(NullCoreError::InvalidLineage));
+
+        let mut bad_depth = NullByteTree::expand(2, 2, 7).unwrap();
+        bad_depth.nodes[4].depth = 1;
+        let shards = bad_depth.left_glaive();
+        assert_eq!(bad_depth.right_glaive(&shards), Err(NullCoreError::InvalidLineage));
     }
 
     #[test]
