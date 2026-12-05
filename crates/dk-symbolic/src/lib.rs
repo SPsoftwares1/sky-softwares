@@ -152,6 +152,23 @@ impl KnowledgeBase {
     /// is O(atoms + rules + premise edges + derived facts), excluding string
     /// interning and proof serialization.
     pub fn infer(&self, limits: Limits) -> Result<InferenceResult, EngineError> {
+        self.infer_internal(limits, true)
+    }
+
+    /// Evaluate the same rules without constructing a proof trace.
+    ///
+    /// Use this path for high-throughput policy checks when the caller needs
+    /// the derived facts but will not persist an explanation. The rule
+    /// semantics and resource limits are identical to `infer`.
+    pub fn infer_fast(&self, limits: Limits) -> Result<InferenceResult, EngineError> {
+        self.infer_internal(limits, false)
+    }
+
+    fn infer_internal(
+        &self,
+        limits: Limits,
+        include_proof: bool,
+    ) -> Result<InferenceResult, EngineError> {
         if limits.max_rounds == 0 {
             return Err(EngineError::ZeroRoundLimit);
         }
@@ -219,17 +236,19 @@ impl KnowledgeBase {
             frontier.clear();
             for (head, rule_index) in pending {
                 let rule = &self.rules[rule_index];
-                let premises = rule
-                    .body
-                    .iter()
-                    .map(|&id| self.atoms[id].clone())
-                    .collect();
-                proof.push(ProofStep {
-                    rule: rule.name.clone(),
-                    premises,
-                    conclusion: self.atoms[head].clone(),
-                    round: rounds,
-                });
+                if include_proof {
+                    let premises = rule
+                        .body
+                        .iter()
+                        .map(|&id| self.atoms[id].clone())
+                        .collect();
+                    proof.push(ProofStep {
+                        rule: rule.name.clone(),
+                        premises,
+                        conclusion: self.atoms[head].clone(),
+                        round: rounds,
+                    });
+                }
                 known[head] = true;
                 frontier.push(head);
                 fact_count += 1;
@@ -403,6 +422,20 @@ mod tests {
     }
 
     #[test]
+    fn fast_inference_matches_full_inference_without_proof_allocations() {
+        let mut kb = KnowledgeBase::new();
+        kb.add_fact("source");
+        kb.add_rule("derive_middle", &["source"], "middle").unwrap();
+        kb.add_rule("derive_target", &["middle"], "target").unwrap();
+
+        let full = kb.infer(Limits::default()).unwrap();
+        let fast = kb.infer_fast(Limits::default()).unwrap();
+        assert_eq!(fast.facts, full.facts);
+        assert!(fast.proof.is_empty());
+        assert_eq!(fast.rounds, full.rounds);
+    }
+
+    #[test]
     fn cycles_terminate_at_the_least_fixed_point() {
         let mut kb = KnowledgeBase::new();
         kb.add_fact("a");
@@ -543,3 +576,5 @@ mod tests {
         assert_eq!(result.proof.len(), 511);
     }
 }
+
+pub mod mission;
