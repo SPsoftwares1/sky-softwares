@@ -27,7 +27,9 @@ impl fmt::Display for LedgerError {
             Self::Invalid(message) => write!(f, "invalid opportunity: {message}"),
             Self::Duplicate(id) => write!(f, "duplicate opportunity: {id}"),
             Self::Missing(id) => write!(f, "opportunity not found: {id}"),
-            Self::InvalidTransition { from, to } => write!(f, "invalid stage transition: {from:?} -> {to:?}"),
+            Self::InvalidTransition { from, to } => {
+                write!(f, "invalid stage transition: {from:?} -> {to:?}")
+            }
             Self::Locked(path) => write!(f, "ledger is locked: {}", path.display()),
         }
     }
@@ -36,16 +38,26 @@ impl fmt::Display for LedgerError {
 impl std::error::Error for LedgerError {}
 
 impl From<std::io::Error> for LedgerError {
-    fn from(value: std::io::Error) -> Self { Self::Io(value) }
+    fn from(value: std::io::Error) -> Self {
+        Self::Io(value)
+    }
 }
 
 impl From<serde_json::Error> for LedgerError {
-    fn from(value: serde_json::Error) -> Self { Self::Json(value) }
+    fn from(value: serde_json::Error) -> Self {
+        Self::Json(value)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum Stage { Acquire, Extract, Transform, Preserve, Expand }
+pub enum Stage {
+    Acquire,
+    Extract,
+    Transform,
+    Preserve,
+    Expand,
+}
 
 impl Stage {
     pub fn next(self) -> Option<Self> {
@@ -61,7 +73,11 @@ impl Stage {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum EvidenceLevel { Primary, Corroborated, Unverified }
+pub enum EvidenceLevel {
+    Primary,
+    Corroborated,
+    Unverified,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Evidence {
@@ -74,12 +90,26 @@ pub struct Evidence {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum ApplicationStatus {
-    New, VerifyLocation, ReadyToApply, Applied, Screening, Rejected, Closed, ContractComplete,
+    New,
+    VerifyLocation,
+    ReadyToApply,
+    Applied,
+    Screening,
+    Rejected,
+    Closed,
+    ContractComplete,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum EmploymentType { FullTime, PartTime, Contract, Temporary, Freelance, Unknown }
+pub enum EmploymentType {
+    FullTime,
+    PartTime,
+    Contract,
+    Temporary,
+    Freelance,
+    Unknown,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EmploymentOpportunity {
@@ -102,7 +132,15 @@ pub struct EmploymentOpportunity {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum CommercialStage { Prospect, Discovery, PilotProposed, PilotPaid, Customer, RevenueRecognized, ClosedLost }
+pub enum CommercialStage {
+    Prospect,
+    Discovery,
+    PilotProposed,
+    PilotPaid,
+    Customer,
+    RevenueRecognized,
+    ClosedLost,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CommercialOpportunity {
@@ -144,13 +182,17 @@ impl NewOpportunity {
         validate_url(&self.source_url)?;
         validate_date(&self.verified_on)?;
         if self.evidence.is_empty() {
-            return Err(LedgerError::Invalid("at least one evidence item is required".into()));
+            return Err(LedgerError::Invalid(
+                "at least one evidence item is required".into(),
+            ));
         }
         for item in &self.evidence {
             validate_url(&item.source_url)?;
             validate_date(&item.observed_on)?;
             if item.claim.trim().is_empty() {
-                return Err(LedgerError::Invalid("evidence claim cannot be empty".into()));
+                return Err(LedgerError::Invalid(
+                    "evidence claim cannot be empty".into(),
+                ));
             }
         }
         match &self.kind {
@@ -159,9 +201,13 @@ impl NewOpportunity {
                 require_text("role", &job.role)?;
                 require_text("remote_scope", &job.remote_scope)?;
                 if job.application_status == ApplicationStatus::ReadyToApply {
-                    let primary_source = self.evidence.iter()
+                    let primary_source = self
+                        .evidence
+                        .iter()
                         .any(|item| item.level == EvidenceLevel::Primary);
-                    let compensation_present = job.pay_range.as_ref()
+                    let compensation_present = job
+                        .pay_range
+                        .as_ref()
                         .is_some_and(|value| !value.trim().is_empty());
                     if !job.remote_us_eligibility_verified
                         || !job.employer_source_verified
@@ -209,7 +255,10 @@ impl NewOpportunity {
 impl Opportunity {
     pub fn advance(&mut self, target: Stage) -> Result<(), LedgerError> {
         if self.stage.next() != Some(target) {
-            return Err(LedgerError::InvalidTransition { from: self.stage, to: target });
+            return Err(LedgerError::InvalidTransition {
+                from: self.stage,
+                to: target,
+            });
         }
         self.stage = target;
         Ok(())
@@ -226,26 +275,46 @@ fn require_text(field: &str, value: &str) -> Result<(), LedgerError> {
 
 fn validate_url(value: &str) -> Result<(), LedgerError> {
     let Some((scheme, rest)) = value.split_once("://") else {
-        return Err(LedgerError::Invalid("source URLs must be absolute HTTPS URLs".into()));
+        return Err(LedgerError::Invalid(
+            "source URLs must be absolute HTTPS URLs".into(),
+        ));
     };
     let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
-    if !scheme.eq_ignore_ascii_case("https") || host.is_empty() || host.contains(char::is_whitespace) {
-        return Err(LedgerError::Invalid("source URLs must use HTTPS and contain a host".into()));
+    if !scheme.eq_ignore_ascii_case("https")
+        || host.is_empty()
+        || host.contains(char::is_whitespace)
+    {
+        return Err(LedgerError::Invalid(
+            "source URLs must use HTTPS and contain a host".into(),
+        ));
     }
     Ok(())
 }
 
 fn validate_date(value: &str) -> Result<(), LedgerError> {
     let bytes = value.as_bytes();
-    if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-'
-        || !bytes.iter().enumerate().all(|(i, b)| matches!(i, 4 | 7) || b.is_ascii_digit())
+    if bytes.len() != 10
+        || bytes[4] != b'-'
+        || bytes[7] != b'-'
+        || !bytes
+            .iter()
+            .enumerate()
+            .all(|(i, b)| matches!(i, 4 | 7) || b.is_ascii_digit())
     {
-        return Err(LedgerError::Invalid(format!("date must use YYYY-MM-DD: {value}")));
+        return Err(LedgerError::Invalid(format!(
+            "date must use YYYY-MM-DD: {value}"
+        )));
     }
-    let month: u8 = value[5..7].parse().map_err(|_| LedgerError::Invalid("invalid month".into()))?;
-    let day: u8 = value[8..10].parse().map_err(|_| LedgerError::Invalid("invalid day".into()))?;
+    let month: u8 = value[5..7]
+        .parse()
+        .map_err(|_| LedgerError::Invalid("invalid month".into()))?;
+    let day: u8 = value[8..10]
+        .parse()
+        .map_err(|_| LedgerError::Invalid("invalid day".into()))?;
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
-        return Err(LedgerError::Invalid(format!("invalid calendar date: {value}")));
+        return Err(LedgerError::Invalid(format!(
+            "invalid calendar date: {value}"
+        )));
     }
     Ok(())
 }
@@ -260,16 +329,24 @@ fn canonical_url(url: &str) -> String {
     let (scheme, rest) = url.split_once("://").expect("validated URL");
     let host_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     let (host, suffix) = rest.split_at(host_end);
-    let mut normalized = format!("{}://{}{}", scheme.to_ascii_lowercase(), host.to_ascii_lowercase(), suffix);
+    let mut normalized = format!(
+        "{}://{}{}",
+        scheme.to_ascii_lowercase(),
+        host.to_ascii_lowercase(),
+        suffix
+    );
     if !normalized.contains('?') && !normalized.contains('#') {
-        while normalized.ends_with('/') && normalized.len() > format!("{}://{}", scheme, host).len() {
+        while normalized.ends_with('/') && normalized.len() > format!("{}://{}", scheme, host).len()
+        {
             normalized.pop();
         }
     }
     normalized
 }
 
-struct LedgerLock { path: PathBuf }
+struct LedgerLock {
+    path: PathBuf,
+}
 
 impl LedgerLock {
     fn acquire(ledger: &Path) -> Result<Self, LedgerError> {
@@ -278,20 +355,28 @@ impl LedgerLock {
         let path = PathBuf::from(lock_name);
         match OpenOptions::new().write(true).create_new(true).open(&path) {
             Ok(_) => Ok(Self { path }),
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Err(LedgerError::Locked(path)),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                Err(LedgerError::Locked(path))
+            }
             Err(error) => Err(LedgerError::Io(error)),
         }
     }
 }
 
 impl Drop for LedgerLock {
-    fn drop(&mut self) { let _ = fs::remove_file(&self.path); }
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.path);
+    }
 }
 
-pub struct Ledger { path: PathBuf }
+pub struct Ledger {
+    path: PathBuf,
+}
 
 impl Ledger {
-    pub fn new(path: impl Into<PathBuf>) -> Self { Self { path: path.into() } }
+    pub fn new(path: impl Into<PathBuf>) -> Self {
+        Self { path: path.into() }
+    }
 
     fn ensure_parent(&self) -> Result<(), LedgerError> {
         if let Some(parent) = self.path.parent() {
@@ -310,12 +395,17 @@ impl Ledger {
 
     fn read_all(&self) -> Result<Vec<Opportunity>, LedgerError> {
         let mut latest = BTreeMap::<String, Opportunity>::new();
-        if !self.path.exists() { return Ok(Vec::new()); }
+        if !self.path.exists() {
+            return Ok(Vec::new());
+        }
         let file = File::open(&self.path)?;
         for (index, line) in BufReader::new(file).lines().enumerate() {
             let line = line?;
             if line.trim().is_empty() {
-                return Err(LedgerError::Invalid(format!("blank ledger line {}", index + 1)));
+                return Err(LedgerError::Invalid(format!(
+                    "blank ledger line {}",
+                    index + 1
+                )));
             }
             let item: Opportunity = serde_json::from_str(&line)?;
             latest.insert(item.id.clone(), item);
@@ -326,7 +416,11 @@ impl Ledger {
     pub fn insert(&self, item: Opportunity) -> Result<(), LedgerError> {
         self.ensure_parent()?;
         let _lock = LedgerLock::acquire(&self.path)?;
-        if self.read_all()?.iter().any(|existing| existing.id == item.id) {
+        if self
+            .read_all()?
+            .iter()
+            .any(|existing| existing.id == item.id)
+        {
             return Err(LedgerError::Duplicate(item.id));
         }
         self.append_locked(&item)
@@ -336,7 +430,9 @@ impl Ledger {
         self.ensure_parent()?;
         let _lock = LedgerLock::acquire(&self.path)?;
         let mut items = self.read_all()?;
-        let item = items.iter_mut().find(|item| item.id == id)
+        let item = items
+            .iter_mut()
+            .find(|item| item.id == id)
             .ok_or_else(|| LedgerError::Missing(id.to_owned()))?;
         item.advance(target)?;
         self.append_locked(item)?;
@@ -344,7 +440,10 @@ impl Ledger {
     }
 
     fn append_locked(&self, item: &Opportunity) -> Result<(), LedgerError> {
-        let mut file = OpenOptions::new().create(true).append(true).open(&self.path)?;
+        let mut file = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.path)?;
         serde_json::to_writer(&mut file, item)?;
         file.write_all(b"\n")?;
         file.sync_data()?;
@@ -355,11 +454,20 @@ impl Ledger {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{env, time::{SystemTime, UNIX_EPOCH}};
+    use std::{
+        env,
+        time::{SystemTime, UNIX_EPOCH},
+    };
 
     fn temp_ledger() -> PathBuf {
-        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        env::temp_dir().join(format!("blight-ledger-{}-{nonce}.jsonl", std::process::id()))
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        env::temp_dir().join(format!(
+            "blight-ledger-{}-{nonce}.jsonl",
+            std::process::id()
+        ))
     }
 
     fn sample() -> NewOpportunity {
@@ -426,7 +534,10 @@ mod tests {
         let ledger = Ledger::new(&path);
         let item = sample().into_opportunity().unwrap();
         ledger.insert(item.clone()).unwrap();
-        assert!(matches!(ledger.insert(item.clone()), Err(LedgerError::Duplicate(_))));
+        assert!(matches!(
+            ledger.insert(item.clone()),
+            Err(LedgerError::Duplicate(_))
+        ));
         ledger.advance(&item.id, Stage::Extract).unwrap();
         let records = ledger.list().unwrap();
         assert_eq!(records.len(), 1);
