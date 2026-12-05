@@ -41,4 +41,4 @@ Install optional host telemetry with `python -m pip install -e 'organs/cpu-hunte
 
 ## Verification boundaries
 
-The Python tests run without third-party packages. CI tests Rust, Zig, C++ and Python components independently. Cross-language process orchestration, an LLM provider, persistent mission dispatch, and automatic artifact ingestion are not claimed by this integration.
+The Python tests run without third-party packages. CI tests Rust, Zig, C++ and Python components independently. Cross-language process orchestration, an LLM provider, persistent mission dispatch, and automatic artifact ingestion are not claimed by this integration. CI is enabled for stacked pull requests so the integration is tested before its symbolic-runtime parent is merged.
