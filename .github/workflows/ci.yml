@@ -91,6 +91,10 @@ jobs:
         env:
           PYTHONPATH: organs/shadow-engineering
         run: python -m shadow.cli check-ontology
+      - name: Compile SHADOW mission work packages
+        env:
+          PYTHONPATH: organs/shadow-engineering
+        run: python -m shadow.cli plan organs/shadow-engineering/examples/mission.json
 
   dread-math:
     runs-on: ubuntu-latest
