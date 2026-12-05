@@ -23,12 +23,32 @@ def verify_json(path: str | Path, required_keys: tuple[str, ...] = ()) -> dict[s
 
 
 def verify_mission_plan(plan: dict[str, Any]) -> dict[str, Any]:
-    packages = plan.get("work_packages", [])
-    sequences = [package.get("sequence") for package in packages]
+    packages = plan.get("work_packages")
+    if not isinstance(packages, list) or not packages:
+        return {"check": "ordered_work_packages", "passed": False, "package_count": 0}
+
+    sequences = [package.get("sequence") if isinstance(package, dict) else None for package in packages]
     valid = sequences == list(range(1, len(packages) + 1))
-    positions = {package.get("capability"): package.get("sequence") for package in packages}
+    positions = {
+        package.get("capability"): package.get("sequence")
+        for package in packages
+        if isinstance(package, dict) and isinstance(package.get("capability"), str)
+    }
     for package in packages:
-        for dependency in package.get("depends_on", ()):
-            if dependency not in positions or positions[dependency] >= package["sequence"]:
+        if not isinstance(package, dict):
+            valid = False
+            continue
+        dependencies = package.get("depends_on", ())
+        if not isinstance(dependencies, (list, tuple)):
+            valid = False
+            continue
+        sequence = package.get("sequence")
+        for dependency in dependencies:
+            dependency_sequence = positions.get(dependency)
+            if dependency_sequence is None or not isinstance(sequence, int) or dependency_sequence >= sequence:
                 valid = False
-    return {"check": "ordered_work_packages", "passed": valid, "package_count": len(packages)}
+    return {
+        "check": "ordered_work_packages",
+        "passed": valid,
+        "package_count": len(packages),
+    }
