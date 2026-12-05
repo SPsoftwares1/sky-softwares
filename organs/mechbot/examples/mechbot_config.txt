@@ -1,0 +1,12 @@
+{
+  "metal_capacity": 530,
+  "threat_threshold": 0.7,
+  "max_event_bytes": 65536,
+  "max_transfer_bytes": 16777216,
+  "cache_entries": 512,
+  "allowed_transfer_roots": ["./mechbot-data/transfer"],
+  "physical_motion_enabled": false,
+  "procurement_enabled": false,
+  "require_approval_for_physical": true,
+  "require_approval_for_procurement": true
+}
