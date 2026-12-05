@@ -104,6 +104,14 @@ jobs:
         run: |
           python -m mechbot.cli --config organs/mechbot/examples/mechbot_config.txt --data-dir /tmp/mechbot-ci inspect
           python -m mechbot.cli compile organs/mechbot/examples/poseidons_galleon.jrb
+      - name: Test Destro Warlock fleet design-space engine
+        env:
+          PYTHONPATH: organs/destro-warlock
+        run: python -m unittest discover -s organs/destro-warlock/tests -v
+      - name: Run Destro Warlock fleet search smoke test
+        env:
+          PYTHONPATH: organs/destro-warlock
+        run: python -m destro.cli search --limit 5 --output /tmp/destro-fleet-search.json
 
   dread-math:
     runs-on: ubuntu-latest
