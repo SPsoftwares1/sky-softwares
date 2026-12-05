@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://spsoftwares1.github.io/sky-softwares/shadow-mission.schema.json",
+  "title": "Death Knight SHADOW Mission",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "outcome", "role_tracks"],
+  "properties": {
+    "name": {"type": "string", "minLength": 1},
+    "outcome": {"type": "string", "minLength": 1},
+    "role_tracks": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": ["fdse", "fdai", "deployment", "infra", "reliability", "data", "query", "autonomy", "security", "applied_ai"]
+      }
+    }
+  }
+}
