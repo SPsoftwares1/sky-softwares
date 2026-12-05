@@ -104,6 +104,18 @@ jobs:
         run: |
           python -m mechbot.cli --config organs/mechbot/examples/mechbot_config.txt --data-dir /tmp/mechbot-ci inspect
           python -m mechbot.cli compile organs/mechbot/examples/poseidons_galleon.jrb
+      - name: Test Destro Warlock fleet design-space engine
+        env:
+          PYTHONPATH: organs/destro-warlock
+        run: python -m unittest discover -s organs/destro-warlock/tests -v
+      - name: Test Destro to Isaac Sim fleet manifest bridge
+        env:
+          PYTHONPATH: organs/destro-warlock:organs/destro-isaac-bridge
+        run: python -m unittest discover -s organs/destro-isaac-bridge/tests -v
+      - name: Export Destro 16-unit fleet manifest
+        env:
+          PYTHONPATH: organs/destro-warlock:organs/destro-isaac-bridge
+        run: python -m destro_isaac.cli --ros-distro jazzy --output /tmp/mechbot_fleet.json
 
   dread-math:
     runs-on: ubuntu-latest
