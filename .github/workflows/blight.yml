@@ -2,16 +2,19 @@ name: Death Knight Blight
 
 on:
   push:
-    branches:
-      - blight/autonomous-asset-factory-001
+    paths:
+      - "blight/**"
+      - "organs/blight/**"
+      - ".github/workflows/blight.yml"
   pull_request:
     paths:
+      - "blight/**"
       - "organs/blight/**"
       - ".github/workflows/blight.yml"
   workflow_dispatch:
     inputs:
       publish_stripe:
-        description: Create Stripe products and payment links (requires STRIPE_SECRET_KEY)
+        description: Explicitly create Stripe products and payment links (requires STRIPE_SECRET_KEY)
         required: false
         type: boolean
         default: false
@@ -34,21 +37,26 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Test Blight engine
+      - name: Test Blight asset factory
         env:
           PYTHONPATH: organs/blight
         run: python -m unittest discover -s organs/blight/tests -v
-      - name: Build and register assets
+      - name: Test Blight employment and commercial ledger
+        working-directory: blight/engine
+        run: |
+          cargo fmt --all -- --check
+          cargo test --all-targets
+      - name: Build and register local assets
         if: github.event_name != 'pull_request'
         env:
           PYTHONPATH: organs/blight
+        run: python -m blight.cli
+      - name: Publish Stripe products only on explicit dispatch
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_stripe == true
+        env:
+          PYTHONPATH: organs/blight
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
-        run: |
-          if [[ "${{ inputs.publish_stripe }}" == "true" || "${{ vars.BLIGHT_PUBLISH_STRIPE }}" == "true" ]]; then
-            python -m blight.cli --publish-stripe
-          else
-            python -m blight.cli
-          fi
+        run: python -m blight.cli --publish-stripe
       - name: Preserve generated packages
         if: always() && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
