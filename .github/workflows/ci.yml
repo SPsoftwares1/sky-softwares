@@ -22,6 +22,8 @@ jobs:
         run: cargo run --release -p dk-symbolic --bin dk-symbolic-bench -- 1024 3
       - name: Run symbolic policy example
         run: cargo run -p dk-symbolic --example agent_policy
+      - name: Run SHADOW mission policy example
+        run: cargo run -p dk-symbolic --example death_knight_mission
 
   zig:
     runs-on: ubuntu-latest
