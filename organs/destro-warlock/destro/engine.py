@@ -167,12 +167,21 @@ def dominates(left: Candidate, right: Candidate) -> bool:
 
 
 def pareto_frontier(candidates: Iterable[Candidate]) -> list[Candidate]:
-    """Return non-dominated candidates; deterministic order by archetype and cost."""
-    items = list(candidates)
-    frontier = [
-        candidate for i, candidate in enumerate(items)
-        if not any(dominates(other, candidate) for j, other in enumerate(items) if i != j)
-    ]
+    """Return non-dominated candidates within each archetype.
+
+    Different robot classes solve different missions, so a stationary inspection
+    node must not dominate a mobile material-handling platform merely because its
+    footprint or cost is smaller.
+    """
+    groups: dict[str, list[Candidate]] = {}
+    for candidate in candidates:
+        groups.setdefault(candidate.archetype, []).append(candidate)
+    frontier: list[Candidate] = []
+    for items in groups.values():
+        frontier.extend(
+            candidate for i, candidate in enumerate(items)
+            if not any(dominates(other, candidate) for j, other in enumerate(items) if i != j)
+        )
     return sorted(frontier, key=lambda c: (c.archetype, c.estimated_cost_index, c.payload_kg))
 
 
