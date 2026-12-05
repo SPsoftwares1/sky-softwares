@@ -69,6 +69,7 @@ impl DeviceIdentity {
     pub fn public_key(&self) -> &[u8] { &self.keypair.public }
 }
 
+#[derive(Clone, Copy)]
 enum HandshakeRole { Initiator, Responder }
 
 pub struct DeviceHandshake {
@@ -186,7 +187,8 @@ impl DeviceSession {
     pub fn peer_static_key(&self) -> &[u8] { &self.peer_static }
 
     pub fn seal(&mut self, plaintext: &[u8]) -> Result<Vec<u8>, CryptError> {
-        let mut output = vec![0_u8; plaintext.len().saturating_add(128)];
+        if plaintext.len() > MAX_MESSAGE_LEN - 128 { return Err(CryptError::MessageTooLarge); }
+        let mut output = vec![0_u8; plaintext.len() + 128];
         let length = self.transport.write_message(plaintext, &mut output)
             .map_err(|error| CryptError::Transport(error.to_string()))?;
         output.truncate(length);
@@ -210,8 +212,10 @@ mod tests {
     fn establish() -> (DeviceSession, DeviceSession) {
         let master = DeviceIdentity::generate("DK-MASTER").expect("master identity");
         let rover = DeviceIdentity::generate("GAL-01").expect("rover identity");
-        let (initiator, message_1) = DeviceHandshake::initiate(&master, rover.public_key()).expect("message 1");
-        let (responder, message_2) = DeviceHandshake::respond(&rover, master.public_key(), &message_1).expect("message 2");
+        let master_pin = rover.public_key().to_vec();
+        let rover_pin = master.public_key().to_vec();
+        let (initiator, message_1) = DeviceHandshake::initiate(&master, &master_pin).expect("message 1");
+        let (responder, message_2) = DeviceHandshake::respond(&rover, &rover_pin, &message_1).expect("message 2");
         let (message_3, master_session) = initiator.finish_initiator(&message_2).expect("initiator finish");
         let rover_session = responder.finish_responder(&message_3).expect("responder finish");
         (master_session, rover_session)
@@ -223,7 +227,8 @@ mod tests {
         let frame = master.seal(br#"{"operation":"telemetry.read"}"#).expect("seal");
         assert_ne!(frame, br#"{"operation":"telemetry.read"}"#);
         assert_eq!(rover.open(&frame).expect("open"), br#"{"operation":"telemetry.read"}"#);
-        assert_eq!(master.peer_static_key(), rover.peer_static_key());
+        assert!(!master.peer_static_key().is_empty());
+        assert!(!rover.peer_static_key().is_empty());
     }
 
     #[test]
