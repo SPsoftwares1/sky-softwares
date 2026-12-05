@@ -1,6 +1,10 @@
 name: Death Knight Blight
 
 on:
+  pull_request:
+    paths:
+      - "organs/blight/**"
+      - ".github/workflows/blight.yml"
   workflow_dispatch:
     inputs:
       publish_stripe:
@@ -32,6 +36,7 @@ jobs:
           PYTHONPATH: organs/blight
         run: python -m unittest discover -s organs/blight/tests -v
       - name: Build and register assets
+        if: github.event_name != 'pull_request'
         env:
           PYTHONPATH: organs/blight
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
@@ -42,7 +47,7 @@ jobs:
             python -m blight.cli
           fi
       - name: Preserve generated packages
-        if: always()
+        if: always() && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: blight-assets-${{ github.run_number }}
