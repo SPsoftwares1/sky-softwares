@@ -31,8 +31,14 @@ impl Inputs {
             return Err("--technicians must be greater than zero".into());
         }
         for (name, value) in [
-            ("--incidents-per-technician-week", self.incidents_per_technician_week),
-            ("--minutes-saved-per-incident", self.minutes_saved_per_incident),
+            (
+                "--incidents-per-technician-week",
+                self.incidents_per_technician_week,
+            ),
+            (
+                "--minutes-saved-per-incident",
+                self.minutes_saved_per_incident,
+            ),
             ("--loaded-hourly-cost-usd", self.loaded_hourly_cost_usd),
             ("--monthly-service-fee-usd", self.monthly_service_fee_usd),
         ] {
@@ -98,7 +104,9 @@ fn parse_inputs(args: &[String]) -> Result<Inputs, String> {
         {
             return Err(format!("unknown option: {flag}"));
         }
-        let value = iter.next().ok_or_else(|| format!("missing value for {flag}"))?;
+        let value = iter
+            .next()
+            .ok_or_else(|| format!("missing value for {flag}"))?;
         if values.insert(name, value.as_str()).is_some() {
             return Err(format!("duplicate option: {flag}"));
         }
@@ -210,11 +218,17 @@ mod tests {
     #[test]
     fn rejects_duplicate_and_missing_cli_options() {
         let duplicate = vec![
-            "--technicians".into(), "2".into(),
-            "--technicians".into(), "3".into(),
+            "--technicians".into(),
+            "2".into(),
+            "--technicians".into(),
+            "3".into(),
         ];
-        assert!(parse_inputs(&duplicate).unwrap_err().contains("duplicate option"));
-        assert!(parse_inputs(&[]).unwrap_err().contains("missing required option"));
+        assert!(parse_inputs(&duplicate)
+            .unwrap_err()
+            .contains("duplicate option"));
+        assert!(parse_inputs(&[])
+            .unwrap_err()
+            .contains("missing required option"));
     }
 
     #[test]
