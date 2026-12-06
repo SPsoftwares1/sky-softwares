@@ -94,7 +94,7 @@ fn validate(queue: &Queue) -> Result<(), String> {
             queue.schema_version
         ));
     }
-    nonempty(&queue.generated_on, "generated_on")?;
+    nonempty(&queue.generated_on, "generated_on")?;\n nonempty(&queue.purpose, "purpose")?;
     if queue.prospects.is_empty() {
         return Err("queue must contain at least one prospect".into());
     }
