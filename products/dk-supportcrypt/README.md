@@ -39,6 +39,14 @@ cargo run --manifest-path crypt/Cargo.toml --bin dk-supportcrypt-roi -- \
 
 Replace every example value with measured customer inputs before presenting an estimate.
 
+Generate a pilot results report from a versioned JSON measurement set:
+
+~~~sh
+cargo run --manifest-path crypt/Cargo.toml --bin dk-supportcrypt-pilot-report -- crypt/examples/pilot-measurements.synthetic.json
+~~~
+
+The report calculates medians, report acceptance, unsupported findings, unsafe recommendations, and privacy misses. It always marks human review as required. The included fixture is synthetic and is not a customer result.
+
 ## Commercial assets
 
 - [Pilot offer and boundaries](PILOT_OFFER.md)
