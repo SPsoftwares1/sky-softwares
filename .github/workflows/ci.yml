@@ -158,6 +158,20 @@ jobs:
         working-directory: blight/engine
         run: cargo build --release
 
+  blight-employment-boundary:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Check Rust boundary formatting
+        run: cargo fmt --manifest-path organs/blight/Cargo.toml -- --check
+      - name: Test sealed employment packet and factory isolation
+        run: cargo test --manifest-path organs/blight/Cargo.toml --all-targets
+      - name: Verify boundary lint
+        run: cargo clippy --manifest-path organs/blight/Cargo.toml --all-targets -- -D warnings
+      - name: Verify compile-time packet type firewall
+        run: cargo test --manifest-path organs/blight/Cargo.toml --doc
+
   blight-asset-factory:
     runs-on: ubuntu-latest
     steps:
