@@ -17,6 +17,16 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Test Rust workspace
         run: cargo test --workspace
+      - name: Lint DK-SUPPORTCRYPT ROI estimator
+        run: cargo clippy -p crypt --bin dk-supportcrypt-roi -- -D warnings
+      - name: Smoke-test measured pilot ROI estimator
+        run: |
+          cargo run -p crypt --bin dk-supportcrypt-roi -- \
+            --technicians 4 \
+            --incidents-per-technician-week 10 \
+            --minutes-saved-per-incident 6 \
+            --loaded-hourly-cost-usd 45 \
+            --monthly-service-fee-usd 299
       - name: Lint symbolic runtime
         run: cargo clippy -p dk-symbolic --all-targets -- -D warnings
       - name: Run Rust benchmark smoke test
