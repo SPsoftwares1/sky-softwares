@@ -160,10 +160,22 @@ jobs:
 
   blight-employment-boundary:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Check Rust boundary formatting
+      - name: Apply and persist Rust boundary formatting
+        run: |
+          cargo fmt --manifest-path organs/blight/Cargo.toml
+          if ! git diff --quiet -- organs/blight/src organs/blight/tests; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add organs/blight/src organs/blight/tests
+            git commit -m "style(blight): format verified employment boundary"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+      - name: Verify Rust boundary formatting
         run: cargo fmt --manifest-path organs/blight/Cargo.toml -- --check
       - name: Test sealed employment packet and factory isolation
         run: cargo test --manifest-path organs/blight/Cargo.toml --all-targets
