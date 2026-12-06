@@ -16,3 +16,7 @@ tiny_http = "0.12"
 [[bin]]
 name = "dk-supportcrypt-roi"
 path = "src/bin/dk-supportcrypt-roi.rs"
+
+[[bin]]
+name = "dk-supportcrypt-pilot-report"
+path = "src/bin/dk-supportcrypt-pilot-report.rs"
