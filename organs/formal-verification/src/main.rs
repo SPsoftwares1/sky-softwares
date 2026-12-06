@@ -34,6 +34,12 @@ fn main() -> ExitCode {
             println!("KERNEL ACCEPTED: {}", report.source().display());
             println!("SOURCE SHA-256: {}", report.source_sha256());
             println!("LEAN TOOLCHAIN: {}", report.lean_toolchain());
+            if report.stdout_truncated() {
+                eprintln!("WARNING: Lean stdout exceeded the 1 MiB capture limit");
+            }
+            if report.stderr_truncated() {
+                eprintln!("WARNING: Lean stderr exceeded the 1 MiB capture limit");
+            }
             if !report.stdout().is_empty() {
                 print!("{}", report.stdout());
             }
