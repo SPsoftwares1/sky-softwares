@@ -242,9 +242,18 @@ fn validate_date(value: &str) -> Result<(), LedgerError> {
     {
         return Err(LedgerError::Invalid(format!("date must use YYYY-MM-DD: {value}")));
     }
+    let year: u16 = value[0..4].parse().map_err(|_| LedgerError::Invalid("invalid year".into()))?;
     let month: u8 = value[5..7].parse().map_err(|_| LedgerError::Invalid("invalid month".into()))?;
     let day: u8 = value[8..10].parse().map_err(|_| LedgerError::Invalid("invalid day".into()))?;
-    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+    let leap_year = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let days_in_month = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap_year => 29,
+        2 => 28,
+        _ => 0,
+    };
+    if day == 0 || day > days_in_month {
         return Err(LedgerError::Invalid(format!("invalid calendar date: {value}")));
     }
     Ok(())
@@ -385,6 +394,20 @@ mod tests {
                 employment_type: EmploymentType::FullTime,
                 application_status: ApplicationStatus::New,
             }),
+        }
+    }
+
+    #[test]
+    fn validates_real_calendar_dates_and_gregorian_leap_years() {
+        for valid in ["2024-02-29", "2000-02-29", "2026-12-31", "2026-04-30"] {
+            let mut item = sample();
+            item.verified_on = valid.into();
+            assert!(item.validate().is_ok(), "expected valid date: {valid}");
+        }
+        for invalid in ["2026-02-29", "1900-02-29", "2026-04-31", "2026-02-30", "2026-00-10", "2026-13-01", "2026-01-00"] {
+            let mut item = sample();
+            item.verified_on = invalid.into();
+            assert!(item.validate().is_err(), "expected invalid date: {invalid}");
         }
     }
 
