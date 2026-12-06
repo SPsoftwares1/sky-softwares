@@ -208,7 +208,7 @@ jobs:
       - name: Build ledger CLI
         working-directory: blight/engine
         run: cargo build --release
-      - name: Validate US MSP discovery queue
+      - name: Validate strict versioned US MSP discovery queue
         run: cargo run --manifest-path blight/engine/Cargo.toml --bin blight-discovery-queue -- blight/prospects/us-msp/discovery-queue.json
       - name: Test US MSP discovery queue gates
         run: cargo test --manifest-path blight/engine/Cargo.toml --bin blight-discovery-queue
