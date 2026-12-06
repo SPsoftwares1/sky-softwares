@@ -124,11 +124,12 @@ jobs:
       - uses: leanprover/lean-action@v1
         with:
           use-mathlib-cache: true
+          axiom-audit: true
+          axiom-audit-root: DreadFormal
           build: true
           lake-package-directory: organs/formal-verification
-      - name: Verify Dread action-state theorems with Lean kernel
-        working-directory: organs/formal-verification
-        run: lake env lean DreadFormal.lean
+      - name: Verify Dread action-state theorems through Rust Lean4Device
+        run: cargo run -p dread-formal-verification --bin lean4-verify -- organs/formal-verification organs/formal-verification/DreadFormal.lean
       - uses: dtolnay/rust-toolchain@stable
       - name: Test Rust Lean4Device actuator
         run: cargo test -p dread-formal-verification
