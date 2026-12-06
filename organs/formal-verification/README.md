@@ -50,6 +50,24 @@ From the repository root:
 To intentionally upgrade Lean or Mathlib, update `lean-toolchain` and
 `lake-manifest.json` together, then rerun the full Lean kernel and axiom audit.
 
+## Security boundary
+
+Lean elaboration is code execution: a Lean module can contain metaprograms.
+The current Lean4Device is a bounded process launcher, not an OS sandbox. It
+runs Lake/Lean with the caller's OS identity and inherited environment. Do not
+point it at AI-writable source trees from a privileged process. A production
+deployment must place the verifier in an isolated, unprivileged worker with a
+read-only source snapshot, no secrets, disabled network access, a private
+temporary directory, and OS-enforced CPU, memory, process-count, and filesystem
+limits. The current crate enforces project-path confinement, a wall-clock
+timeout, and bounded captured output; it does not enforce those OS controls or
+guarantee termination of descendants spawned by a malicious elaborator.
+
+The Zig C ABI gate is also not an authorization boundary: native callers can
+supply arbitrary gate bytes. Its Rust wrapper is unsafe and documents the
+caller obligation to provide an applicable Lean receipt and an independent
+safety assessment. Do not expose the raw C ABI as a remote authorization API.
+
 ## Zig runtime gate
 
 engines/zig/src/lib.zig exports dk_formal_action_gate through the C ABI. It
