@@ -9,3 +9,5 @@ license = "MIT"
 blight-engine = { path = "../../blight/engine" }
 serde_json = "1"
 sha2 = "0.10"
+
+[workspace]
