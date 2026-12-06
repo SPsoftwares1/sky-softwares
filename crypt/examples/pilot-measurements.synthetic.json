@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "input_classification": "synthetic",
+  "cases": [
+    {
+      "case_id": "SYN-001",
+      "baseline_minutes": 20.0,
+      "assisted_minutes": 12.0,
+      "accepted_without_rewrite": true,
+      "unsupported_findings": 0,
+      "critical_unsafe_recommendations": 0,
+      "privacy_misses": 0
+    },
+    {
+      "case_id": "SYN-002",
+      "baseline_minutes": 30.0,
+      "assisted_minutes": 20.0,
+      "accepted_without_rewrite": true,
+      "unsupported_findings": 0,
+      "critical_unsafe_recommendations": 0,
+      "privacy_misses": 0
+    },
+    {
+      "case_id": "SYN-003",
+      "baseline_minutes": 40.0,
+      "assisted_minutes": 25.0,
+      "accepted_without_rewrite": false,
+      "unsupported_findings": 1,
+      "critical_unsafe_recommendations": 0,
+      "privacy_misses": 0
+    }
+  ]
+}
