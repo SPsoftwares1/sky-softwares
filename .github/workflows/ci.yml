@@ -15,8 +15,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: Check DK-SUPPORTCRYPT estimator formatting
+        run: rustfmt --edition 2021 --check crypt/src/bin/dk-supportcrypt-roi.rs
       - name: Test Rust workspace
         run: cargo test --workspace
+      - name: Test DK-SUPPORTCRYPT estimator
+        run: cargo test -p crypt --bin dk-supportcrypt-roi
       - name: Lint DK-SUPPORTCRYPT ROI estimator
         run: cargo clippy -p crypt --bin dk-supportcrypt-roi -- -D warnings
       - name: Smoke-test measured pilot ROI estimator
