@@ -670,7 +670,7 @@
           "Helpdesk / Service Desk Manager"
         ],
         "named_contact": null,
-        "leadership_source_url": "https://www.dagtech.com/",
+        "leadership_source_url": null,
         "verification_status": "ROLE_TARGETS_ONLY"
       },
       "contact_route": null,
