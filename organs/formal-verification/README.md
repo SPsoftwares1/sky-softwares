@@ -35,7 +35,7 @@ to persistent verified memory.
 From the repository root:
 - cargo test --manifest-path organs/formal-verification/Cargo.toml
 - cargo clippy --manifest-path organs/formal-verification/Cargo.toml --all-targets -- -D warnings
-- cd organs/formal-verification && lake exe cache get && lake build
+- cd organs/formal-verification && lake update && lake exe cache get && lake build
 - lake env lean DreadFormal.lean
 
 ## Zig runtime gate
