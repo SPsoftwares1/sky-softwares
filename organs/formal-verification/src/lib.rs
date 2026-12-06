@@ -54,12 +54,38 @@ pub struct Lean4Device {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VerificationReport {
-    pub source: PathBuf,
-    pub stdout: String,
-    pub stderr: String,
-    pub source_sha256: String,
-    pub lean_toolchain: String,
-    pub status: VerificationStatus,
+    source: PathBuf,
+    stdout: String,
+    stderr: String,
+    source_sha256: String,
+    lean_toolchain: String,
+    status: VerificationStatus,
+}
+
+impl VerificationReport {
+    pub fn source(&self) -> &Path {
+        &self.source
+    }
+
+    pub fn stdout(&self) -> &str {
+        &self.stdout
+    }
+
+    pub fn stderr(&self) -> &str {
+        &self.stderr
+    }
+
+    pub fn source_sha256(&self) -> &str {
+        &self.source_sha256
+    }
+
+    pub fn lean_toolchain(&self) -> &str {
+        &self.lean_toolchain
+    }
+
+    pub fn status(&self) -> VerificationStatus {
+        self.status
+    }
 }
 
 /// The narrowest claim made by a successful Lean invocation.
@@ -256,10 +282,10 @@ mod tests {
         let device = Lean4Device::with_lake(&project.0, lake).expect("valid device");
 
         let report = device.verify_file(&source).expect("successful Lean invocation");
-        assert_eq!(report.status, VerificationStatus::KernelAccepted);
-        assert_eq!(report.source_sha256, format!("{:x}", Sha256::digest(contents.as_bytes())));
-        assert_eq!(report.lean_toolchain, "leanprover/lean4:v4.19.0");
-        assert!(report.stdout.contains("kernel accepted"));
+        assert_eq!(report.status(), VerificationStatus::KernelAccepted);
+        assert_eq!(report.source_sha256(), format!("{:x}", Sha256::digest(contents.as_bytes())));
+        assert_eq!(report.lean_toolchain(), "leanprover/lean4:v4.19.0");
+        assert!(report.stdout().contains("kernel accepted"));
     }
 
     #[cfg(unix)]
