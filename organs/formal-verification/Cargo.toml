@@ -5,6 +5,9 @@ edition = "2021"
 description = "Lean 4 proof actuator and deterministic verification boundary for Dread"
 license = "MIT"
 
+[dependencies]
+sha2 = "0.10"
+
 [lib]
 name = "dread_formal_verification"
 path = "src/lib.rs"
