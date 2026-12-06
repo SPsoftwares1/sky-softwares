@@ -31,8 +31,12 @@ call the runtime gate and preserve the modeled state.
 dread-formal-verification::Lean4Device invokes Lake to run Lean on one source
 file. It confines source paths to the configured Lean project, requires a
 Lean extension, captures stdout/stderr, and treats only a successful process
-exit as kernel acceptance. It does not execute AI-proposed shell commands or
-write to persistent verified memory. The CLI reports `KERNEL ACCEPTED` and
+exit as kernel acceptance. It uses a 120-second default process timeout,
+retains at most 1 MiB per output stream while draining the rest, and rejects
+source mutation detected during verification. It does not execute AI-proposed
+shell commands or write to persistent verified memory. The low-level Zig
+boolean gate is unsafe to call from Rust: callers must supply evidence from an
+applicable Lean receipt and an independent safety assessment. The CLI reports `KERNEL ACCEPTED` and
 prints the source digest; it never labels an arbitrary Lean file `FORMALLY VERIFIED`.
 
 From the repository root:
