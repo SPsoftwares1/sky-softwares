@@ -87,6 +87,42 @@ export fn dk_activate_rules(
     return 0;
 }
 
+/// Dread action phases: idle=0, proposed=1, verified=2, executed=3, rejected=4.
+/// Status: 0 allowed, 1 unknown phase, 2 illegal transition, 3 verification gate denied.
+export fn dk_formal_action_gate(
+    current: u32,
+    next: u32,
+    proof_verified: u8,
+    safety_checked: u8,
+) callconv(.c) i32 {
+    if (current > 4 or next > 4) return 1;
+    const allowed = switch (current) {
+        0 => next == 1,
+        1 => next == 2 or next == 4,
+        2 => next == 3,
+        else => false,
+    };
+    if (!allowed) return 2;
+    if ((current == 1 and next == 2) or (current == 2 and next == 3)) {
+        if (proof_verified != 1 or safety_checked != 1) return 3;
+    }
+    return 0;
+}
+
+test "formal action gate requires both gates before verification and execution" {
+    try std.testing.expectEqual(@as(i32, 3), dk_formal_action_gate(1, 2, 1, 0));
+    try std.testing.expectEqual(@as(i32, 0), dk_formal_action_gate(1, 2, 1, 1));
+    try std.testing.expectEqual(@as(i32, 3), dk_formal_action_gate(2, 3, 0, 1));
+    try std.testing.expectEqual(@as(i32, 0), dk_formal_action_gate(2, 3, 1, 1));
+}
+
+test "formal action gate rejects illegal and terminal transitions" {
+    try std.testing.expectEqual(@as(i32, 2), dk_formal_action_gate(0, 3, 1, 1));
+    try std.testing.expectEqual(@as(i32, 2), dk_formal_action_gate(3, 1, 1, 1));
+    try std.testing.expectEqual(@as(i32, 2), dk_formal_action_gate(4, 3, 1, 1));
+    try std.testing.expectEqual(@as(i32, 1), dk_formal_action_gate(8, 1, 1, 1));
+}
+
 test "known dot product" {
     const lhs = [_]u64{ 1, 2, 3 };
     const rhs = [_]u64{ 4, 5, 6 };
