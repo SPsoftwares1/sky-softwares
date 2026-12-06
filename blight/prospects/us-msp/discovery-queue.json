@@ -673,7 +673,13 @@
         "leadership_source_url": null,
         "verification_status": "ROLE_TARGETS_ONLY"
       },
-      "contact_route": null,
+      "contact_route": {
+        "status": "VERIFIED_PUBLIC",
+        "source_url": "https://www.dagtech.com/locations/usa-it-services/",
+        "email": null,
+        "phone": "+1-888-566-8118",
+        "contact_form_url": "https://www.dagtech.com/"
+      },
       "discovery": {
         "status": "NOT_STARTED",
         "workflow_frequency_per_week": null,
