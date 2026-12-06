@@ -9,6 +9,42 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+#[cfg(feature = "zig-ffi")]
+#[link(name = "dk_zig_engine", kind = "static")]
+extern "C" {
+    fn dk_formal_action_gate(current: u32, next: u32, proof_verified: u8, safety_checked: u8) -> i32;
+}
+
+#[cfg(feature = "zig-ffi")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActionGateError {
+    UnknownPhase,
+    IllegalTransition,
+    VerificationGateDenied,
+    ZigFailure(i32),
+}
+
+/// Ask the Zig C-ABI runtime gate whether a modeled Dread action is admissible.
+#[cfg(feature = "zig-ffi")]
+pub fn check_action_transition(
+    current: u32,
+    next: u32,
+    proof_verified: bool,
+    safety_checked: bool,
+) -> Result<(), ActionGateError> {
+    // SAFETY: scalar arguments match the exported Zig C ABI; no pointers cross the boundary.
+    let status = unsafe {
+        dk_formal_action_gate(current, next, u8::from(proof_verified), u8::from(safety_checked))
+    };
+    match status {
+        0 => Ok(()),
+        1 => Err(ActionGateError::UnknownPhase),
+        2 => Err(ActionGateError::IllegalTransition),
+        3 => Err(ActionGateError::VerificationGateDenied),
+        code => Err(ActionGateError::ZigFailure(code)),
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Lean4Device {
     project_root: PathBuf,
