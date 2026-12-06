@@ -108,7 +108,9 @@ impl PilotDataset {
             })
             .collect::<Vec<_>>();
         if reduction.iter().any(|value| !value.is_finite()) {
-            return Err("derived time-reduction percentage exceeds the supported numeric range".into());
+            return Err(
+                "derived time-reduction percentage exceeds the supported numeric range".into(),
+            );
         }
         let median_baseline = median(&mut baseline);
         let median_assisted = median(&mut assisted);
