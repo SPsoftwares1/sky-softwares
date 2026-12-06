@@ -1,0 +1,23 @@
+{
+  "source_url": "https://levelupmspsj.com/",
+  "verified_on": "2026-12-05",
+  "evidence": [
+    {
+      "source_url": "https://levelupmspsj.com/",
+      "observed_on": "2026-12-05",
+      "claim": "Official site describes managed IT and cybersecurity support, compliance readiness, remote support, and nationwide service.",
+      "level": "PRIMARY"
+    }
+  ],
+  "kind": {
+    "type": "COMMERCIAL",
+    "details": {
+      "buyer": "MSP owner, operations director, or service-delivery leader at LevelUp MSP",
+      "problem": "Potential incident-triage and service-report preparation workload; frequency, time cost, and buyer priority are unvalidated and must be established in discovery.",
+      "proposed_solution": "DK-SUPPORTCRYPT assisted incident-triage pilot using synthetic or explicitly sanitized cases, with human-reviewed reports and measured baseline-versus-assisted preparation time.",
+      "commercial_stage": "PROSPECT",
+      "pricing_hypothesis": "Proposed fixed-scope paid pilot; price and willingness to pay unvalidated.",
+      "measured_revenue_cents": 0
+    }
+  }
+}
