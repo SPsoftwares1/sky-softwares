@@ -159,7 +159,7 @@ fn non_ready_employment_is_rejected() {
 fn verified_employment_builds_deterministic_local_packet_without_submission() {
     let record = employment(ApplicationStatus::ReadyToApply, true, true);
     let output = temp_dir();
-    let (manifests, rejected) = run_factory_batch(&[record.clone()], &output).expect("batch build");
+    let (manifests, rejected) = run_factory_batch(std::slice::from_ref(&record), &output).expect("batch build");
     assert!(rejected.is_empty());
     assert_eq!(manifests.len(), 1);
     assert!(!manifests[0].external_submission_performed);
