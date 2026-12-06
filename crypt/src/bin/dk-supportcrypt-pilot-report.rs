@@ -51,7 +51,10 @@ struct PilotReport {
 impl PilotDataset {
     fn validate(&self) -> Result<(), String> {
         if self.schema_version != 1 {
-            return Err(format!("unsupported pilot schema_version: {}", self.schema_version));
+            return Err(format!(
+                "unsupported pilot schema_version: {}",
+                self.schema_version
+            ));
         }
         if self.cases.is_empty() {
             return Err("pilot dataset must contain at least one case".into());
@@ -65,10 +68,16 @@ impl PilotDataset {
                 return Err(format!("duplicate case_id: {}", case.case_id));
             }
             if !case.baseline_minutes.is_finite() || case.baseline_minutes <= 0.0 {
-                return Err(format!("baseline_minutes must be finite and greater than zero for {}", case.case_id));
+                return Err(format!(
+                    "baseline_minutes must be finite and greater than zero for {}",
+                    case.case_id
+                ));
             }
             if !case.assisted_minutes.is_finite() || case.assisted_minutes < 0.0 {
-                return Err(format!("assisted_minutes must be finite and non-negative for {}", case.case_id));
+                return Err(format!(
+                    "assisted_minutes must be finite and non-negative for {}",
+                    case.case_id
+                ));
             }
         }
         Ok(())
@@ -76,21 +85,45 @@ impl PilotDataset {
 
     fn report(&self) -> Result<PilotReport, String> {
         self.validate()?;
-        let mut baseline = self.cases.iter().map(|case| case.baseline_minutes).collect::<Vec<_>>();
-        let mut assisted = self.cases.iter().map(|case| case.assisted_minutes).collect::<Vec<_>>();
-        let mut saved = self.cases.iter().map(|case| case.baseline_minutes - case.assisted_minutes).collect::<Vec<_>>();
-        let mut reduction = self.cases.iter().map(|case| {
-            (case.baseline_minutes - case.assisted_minutes) / case.baseline_minutes * 100.0
-        }).collect::<Vec<_>>();
+        let mut baseline = self
+            .cases
+            .iter()
+            .map(|case| case.baseline_minutes)
+            .collect::<Vec<_>>();
+        let mut assisted = self
+            .cases
+            .iter()
+            .map(|case| case.assisted_minutes)
+            .collect::<Vec<_>>();
+        let mut saved = self
+            .cases
+            .iter()
+            .map(|case| case.baseline_minutes - case.assisted_minutes)
+            .collect::<Vec<_>>();
+        let mut reduction = self
+            .cases
+            .iter()
+            .map(|case| {
+                (case.baseline_minutes - case.assisted_minutes) / case.baseline_minutes * 100.0
+            })
+            .collect::<Vec<_>>();
         let median_baseline = median(&mut baseline);
         let median_assisted = median(&mut assisted);
         let median_saved = median(&mut saved);
         let median_reduction = median(&mut reduction);
-        let accepted_reports = self.cases.iter().filter(|case| case.accepted_without_rewrite).count();
+        let accepted_reports = self
+            .cases
+            .iter()
+            .filter(|case| case.accepted_without_rewrite)
+            .count();
         let report_acceptance_percent = accepted_reports as f64 / self.cases.len() as f64 * 100.0;
-        let unsupported_findings_total = sum_counts(self.cases.iter().map(|case| case.unsupported_findings))?;
-        let critical_unsafe_recommendations_total =
-            sum_counts(self.cases.iter().map(|case| case.critical_unsafe_recommendations))?;
+        let unsupported_findings_total =
+            sum_counts(self.cases.iter().map(|case| case.unsupported_findings))?;
+        let critical_unsafe_recommendations_total = sum_counts(
+            self.cases
+                .iter()
+                .map(|case| case.critical_unsafe_recommendations),
+        )?;
         let privacy_misses_total = sum_counts(self.cases.iter().map(|case| case.privacy_misses))?;
 
         Ok(PilotReport {
@@ -134,17 +167,23 @@ fn sum_counts(values: impl Iterator<Item = u32>) -> Result<u64, String> {
 
 fn run(args: &[String]) -> Result<(), String> {
     if args.len() == 1 && matches!(args[0].as_str(), "--help" | "-h") {
-        println!("DK-SUPPORTCRYPT pilot report\nUsage: dk-supportcrypt-pilot-report <measurements.json>");
+        println!(
+            "DK-SUPPORTCRYPT pilot report\nUsage: dk-supportcrypt-pilot-report <measurements.json>"
+        );
         return Ok(());
     }
     if args.len() != 1 {
         return Err("usage: dk-supportcrypt-pilot-report <measurements.json>".into());
     }
-    let raw = fs::read_to_string(&args[0]).map_err(|error| format!("cannot read {}: {error}", args[0]))?;
+    let raw = fs::read_to_string(&args[0])
+        .map_err(|error| format!("cannot read {}: {error}", args[0]))?;
     let dataset: PilotDataset =
         serde_json::from_str(&raw).map_err(|error| format!("invalid pilot JSON: {error}"))?;
     let report = dataset.report()?;
-    println!("{}", serde_json::to_string_pretty(&report).map_err(|error| error.to_string())?);
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&report).map_err(|error| error.to_string())?
+    );
     Ok(())
 }
 
