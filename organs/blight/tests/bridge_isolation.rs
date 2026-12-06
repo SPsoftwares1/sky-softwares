@@ -133,12 +133,8 @@ fn legacy_json_missing_evidence_flags_is_rejected() {
 
 #[test]
 fn ready_record_without_primary_source_is_rejected() {
-    let mut legacy = serde_json::to_value(employment(
-        ApplicationStatus::ReadyToApply,
-        true,
-        true,
-    ))
-    .expect("serialize valid employment");
+    let mut legacy = serde_json::to_value(employment(ApplicationStatus::ReadyToApply, true, true))
+        .expect("serialize valid employment");
     legacy["evidence"][0]["level"] = serde_json::Value::String("CORROBORATED".into());
     let record: Opportunity =
         serde_json::from_value(legacy).expect("legacy record without primary evidence");
