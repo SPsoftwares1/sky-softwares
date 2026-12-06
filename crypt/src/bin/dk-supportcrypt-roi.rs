@@ -143,7 +143,7 @@ fn usage() {
 }
 
 fn run(args: &[String]) -> Result<(), String> {
-    if args == ["--help"] || args == ["-h"] {
+    if args.len() == 1 && matches!(args[0].as_str(), "--help" | "-h") {
         usage();
         return Ok(());
     }
@@ -220,6 +220,6 @@ mod tests {
     #[test]
     fn rejects_unknown_options() {
         let args = vec!["--surprise".into(), "1".into()];
-        assert!(parse_inputs(&args).unwrap_err().contains("missing required option"));
+        assert!(parse_inputs(&args).unwrap_err().contains("unknown option"));
     }
 }
