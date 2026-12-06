@@ -24,7 +24,7 @@ theorem execution_requires_both_gates
     (current : Phase) (proofVerified safetyChecked : Bool)
     (result : transition current .executed proofVerified safetyChecked = some .executed) :
     proofVerified = true /\ safetyChecked = true := by
-  cases current <;> simp_all [transition]
+  cases current <;> cases proofVerified <;> cases safetyChecked <;> simp [transition] at result ⊢
 
 theorem rejected_cannot_execute
     (proofVerified safetyChecked : Bool) :
