@@ -33,9 +33,12 @@ call the runtime gate and preserve the modeled state.
 dread-formal-verification::Lean4Device invokes Lake to run Lean on one source
 file. It confines source paths to the configured Lean project, requires a
 Lean extension, captures stdout/stderr, and treats only a successful process
-exit as kernel acceptance. It uses a 120-second default process timeout,
-retains at most 1 MiB per output stream while draining the rest, and rejects
-source mutation detected during verification. It does not execute AI-proposed
+exit as kernel acceptance. It uses a 120-second default process timeout, starts the verifier in a dedicated
+Unix process group, and kills that group on timeout so child processes cannot
+continue holding output pipes or running after the request ends. On non-Unix
+platforms the current fallback terminates only the direct child. It retains at
+most 1 MiB per output stream while draining the rest, and rejects source
+mutation detected during verification. It does not execute AI-proposed
 shell commands or write to persistent verified memory. The low-level Zig
 boolean gate is unsafe to call from Rust: callers must supply evidence from an
 applicable Lean receipt and an independent safety assessment. The CLI reports `KERNEL ACCEPTED` and
@@ -47,8 +50,13 @@ From the repository root:
 - cd organs/formal-verification && lake exe cache get && lake build
 - lake env lean DreadFormal.lean
 
-To intentionally upgrade Lean or Mathlib, update `lean-toolchain` and
-`lake-manifest.json` together, then rerun the full Lean kernel and axiom audit.
+The CI axiom audit permits Lean compiler-only `lcProof` and `lcUnreachable`
+axioms in generated runtime declarations. A separate theorem-only audit checks
+each security-relevant proposition and permits only `propext`,
+`Classical.choice`, and `Quot.sound`; compiler axioms are not accepted in those
+proof terms. To intentionally upgrade Lean or Mathlib, update `lean-toolchain`
+and `lake-manifest.json` together, then rerun the full Lean kernel and axiom
+audit.
 
 ## Security boundary
 
@@ -60,8 +68,9 @@ deployment must place the verifier in an isolated, unprivileged worker with a
 read-only source snapshot, no secrets, disabled network access, a private
 temporary directory, and OS-enforced CPU, memory, process-count, and filesystem
 limits. The current crate enforces project-path confinement, a wall-clock
-timeout, and bounded captured output; it does not enforce those OS controls or
-guarantee termination of descendants spawned by a malicious elaborator.
+timeout, bounded captured output, and Unix process-group termination; it does
+not enforce the required OS sandbox controls. Non-Unix process-tree termination
+is not yet implemented.
 
 The Zig C ABI gate is also not an authorization boundary: native callers can
 supply arbitrary gate bytes. Its Rust wrapper is unsafe and documents the
