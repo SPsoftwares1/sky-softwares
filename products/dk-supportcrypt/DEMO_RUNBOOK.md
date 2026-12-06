@@ -52,7 +52,19 @@ cargo run --manifest-path crypt/Cargo.toml --bin dk-supportcrypt-roi -- \
 
 Replace all sample values with customer-approved measurements. The result is modeled gross and net monthly value, not a guarantee or an observed financial result.
 
-## 5. Close the pilot
+## 5. Generate the pilot report
+
+Store one row per comparable test case in the versioned schema demonstrated by crypt/examples/pilot-measurements.synthetic.json. Use non-sensitive case IDs only.
+
+~~~sh
+cargo run --manifest-path crypt/Cargo.toml --bin dk-supportcrypt-pilot-report -- crypt/examples/pilot-measurements.synthetic.json
+~~~
+
+The report computes medians and acceptance/safety/privacy counts. It does not make the commercial decision; human review remains mandatory. The sample fixture is synthetic, not customer evidence.
+
+## 6. Close the pilot
+
+## 6. Close the pilot
 
 Deliver the measured results, known limitations, failed cases, and a go/no-go recommendation. Ask who owns the budget and what exact procurement action would be required for a paid implementation. Record the result in the commercial Blight ledger.
 
