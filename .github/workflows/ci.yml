@@ -121,6 +121,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Bootstrap Lean and resolve pinned Lake dependencies
+        working-directory: organs/formal-verification
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          lake update
       - uses: leanprover/lean-action@v1
         with:
           use-mathlib-cache: true
