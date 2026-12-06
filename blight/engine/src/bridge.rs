@@ -191,20 +191,13 @@ fn parse_usd_pay_range(value: &str) -> Option<PayRange> {
 }
 
 fn parse_usd_amount(value: &str) -> Option<u32> {
-    let normalized = value
-        .trim()
-        .strip_prefix("USD")
-        .unwrap_or(value.trim())
-        .trim()
+    let trimmed = value.trim();
+    let without_currency = trimmed.strip_prefix("USD").unwrap_or(trimmed).trim();
+    let without_symbol = without_currency
         .strip_prefix('$')
-        .unwrap_or(
-            value
-                .trim()
-                .strip_prefix("USD")
-                .unwrap_or(value.trim())
-                .trim(),
-        )
-        .replace(',', "");
+        .unwrap_or(without_currency)
+        .trim();
+    let normalized = without_symbol.replace(',', "");
     if normalized.is_empty() || !normalized.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
     }
