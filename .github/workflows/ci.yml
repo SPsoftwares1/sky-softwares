@@ -117,6 +117,24 @@ jobs:
           PYTHONPATH: organs/destro-warlock:organs/destro-isaac-bridge
         run: python -m destro_isaac.cli --ros-distro jazzy --output /tmp/mechbot_fleet.json
 
+  lean-formal-verification:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          use-mathlib-cache: true
+          build: true
+          lake-package-directory: organs/formal-verification
+      - name: Verify Dread action-state theorems with Lean kernel
+        working-directory: organs/formal-verification
+        run: lake env lean DreadFormal.lean
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test Rust Lean4Device actuator
+        run: cargo test -p dread-formal-verification
+      - name: Lint Rust Lean4Device actuator
+        run: cargo clippy -p dread-formal-verification --all-targets -- -D warnings
+
   dread-math:
     runs-on: ubuntu-latest
     steps:
