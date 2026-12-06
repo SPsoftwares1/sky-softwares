@@ -1,0 +1,23 @@
+{
+  "source_url": "https://settonconsulting.com/managed-it",
+  "verified_on": "2026-12-05",
+  "evidence": [
+    {
+      "source_url": "https://settonconsulting.com/managed-it",
+      "observed_on": "2026-12-05",
+      "claim": "Official managed-IT page describes unlimited helpdesk support, network management, endpoint security, backups, and quarterly technology reviews.",
+      "level": "PRIMARY"
+    }
+  ],
+  "kind": {
+    "type": "COMMERCIAL",
+    "details": {
+      "buyer": "MSP owner, operations director, or service-delivery leader at Setton Consulting",
+      "problem": "Potential incident-triage and service-report preparation workload; frequency, time cost, and buyer priority are unvalidated and must be established in discovery.",
+      "proposed_solution": "DK-SUPPORTCRYPT assisted incident-triage pilot using synthetic or explicitly sanitized cases, with human-reviewed reports and measured baseline-versus-assisted preparation time.",
+      "commercial_stage": "PROSPECT",
+      "pricing_hypothesis": "Proposed fixed-scope paid pilot; price and willingness to pay unvalidated.",
+      "measured_revenue_cents": 0
+    }
+  }
+}
