@@ -29,8 +29,14 @@ pub enum ActionGateError {
 }
 
 /// Ask the Zig C-ABI runtime gate whether a modeled Dread action is admissible.
+///
+/// # Safety
+/// The caller must ensure that proof_verified is backed by a successful,
+/// applicable Lean verification receipt and safety_checked by an independent
+/// safety assessment. The Zig ABI validates transition shape only; it cannot
+/// authenticate these two claims.
 #[cfg(feature = "zig-ffi")]
-pub fn check_action_transition(
+pub unsafe fn check_action_transition(
     current: u32,
     next: u32,
     proof_verified: bool,
@@ -395,6 +401,39 @@ mod tests {
         assert!(matches!(
             device.verify_file(&source),
             Err(VerificationError::SourceChangedDuringVerification(_))
+        ));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn enforces_verification_process_timeout() {
+        let project = TempProject::new();
+        let source = project.0.join("Candidate.lean");
+        fs::write(&source, "theorem candidate : True := by trivial\\n").expect("write source");
+        let lake = fake_lake(&project.0, "exec sleep 2");
+        let device = Lean4Device::with_lake_and_timeout(
+            &project.0,
+            lake,
+            Duration::from_millis(25),
+        )
+        .expect("valid device");
+
+        assert!(matches!(
+            device.verify_file(&source),
+            Err(VerificationError::TimedOut { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_zero_timeout_configuration() {
+        let project = TempProject::new();
+        assert!(matches!(
+            Lean4Device::with_lake_and_timeout(
+                &project.0,
+                PathBuf::from("lake"),
+                Duration::ZERO,
+            ),
+            Err(VerificationError::InvalidTimeout)
         ));
     }
 
