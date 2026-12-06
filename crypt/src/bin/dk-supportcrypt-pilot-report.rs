@@ -70,9 +70,10 @@ impl PilotDataset {
         for case in &self.cases {
             if case.case_id.is_empty()
                 || case.case_id.len() > MAX_CASE_ID_BYTES
-                || !case.case_id.bytes().all(|byte| {
-                    byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.')
-                })
+                || !case
+                    .case_id
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
             {
                 return Err(format!(
                     "case_id must be 1–{MAX_CASE_ID_BYTES} ASCII letters, digits, '.', '_' or '-'"
@@ -194,8 +195,8 @@ fn run(args: &[String]) -> Result<(), String> {
     if args.len() != 1 {
         return Err("usage: dk-supportcrypt-pilot-report <measurements.json>".into());
     }
-    let metadata = fs::metadata(&args[0])
-        .map_err(|error| format!("cannot inspect {}: {error}", args[0]))?;
+    let metadata =
+        fs::metadata(&args[0]).map_err(|error| format!("cannot inspect {}: {error}", args[0]))?;
     if metadata.len() > MAX_DATASET_BYTES {
         return Err(format!(
             "pilot dataset exceeds the {MAX_DATASET_BYTES}-byte input limit"
