@@ -1,0 +1,933 @@
+{
+  "schema_version": 1,
+  "generated_on": "2026-12-05",
+  "purpose": "DK-SUPPORTCRYPT customer-discovery queue. Public service fit is a research hypothesis, not evidence of buyer need or purchase intent.",
+  "prospects": [
+    {
+      "prospect_id": "divergeit",
+      "company": "DivergeIT",
+      "prospect_record": "blight/prospects/us-msp/divergeit.json",
+      "company_source_url": "https://divergeit.com/services/managed-it-services/",
+      "fit_signal": "Ticket intake, triage, resolution, service ownership, and operational reporting.",
+      "decision_maker": {
+        "role_targets": [
+          "Owner / President",
+          "COO / Operations Director",
+          "Service Delivery Director",
+          "Director of Managed Services",
+          "Helpdesk / Service Desk Manager"
+        ],
+        "named_contact": {
+          "name": "Connor Bescos",
+          "title": "VP of Operations",
+          "source_url": "https://divergeit.com/about/"
+        },
+        "leadership_source_url": "https://divergeit.com/about/",
+        "verification_status": "VERIFIED_PUBLIC_ROLE"
+      },
+      "contact_route": {
+        "status": "VERIFIED_PUBLIC",
+        "source_url": "https://divergeit.com/contact/",
+        "email": "sales@divergeit.com",
+        "phone": "+1-866-453-5207",
+        "contact_form_url": "https://divergeit.com/contact/"
+      },
+      "discovery": {
+        "status": "NOT_STARTED",
+        "workflow_frequency_per_week": null,
+        "report_preparation_minutes": null,
+        "baseline_sample_count": 0,
+        "assisted_sample_count": 0,
+        "discovery_notes": null
+      },
+      "pilot": {
+        "qualification": "NOT_ASSESSED",
+        "data_scope_confirmed": false,
+        "baseline_measurement_agreed": false,
+        "human_review_required": true,
+        "production_access_authorized": false
+      },
+      "outreach": {
+        "authorized": false,
+        "authorized_on": null,
+        "authorization_source": null
+      }
+    },
+    {
+      "prospect_id": "osibeyond",
+      "company": "OSIbeyond",
+      "prospect_record": "blight/prospects/us-msp/osibeyond.json",
+      "company_source_url": "https://www.osibeyond.com/support/",
+      "fit_signal": "Routine and critical helpdesk escalation with documented response procedures.",
+      "decision_maker": {
+        "role_targets": [
+          "Owner / President",
+          "COO / Operations Director",
+          "Service Delivery Director",
+          "Director of Managed Services",
+          "Helpdesk / Service Desk Manager"
+        ],
+        "named_contact": {
+          "name": "Robert Rogers",
+          "title": "Chief Operating Officer",
+          "source_url": "https://www.osibeyond.com/management-team/"
+        },
+        "leadership_source_url": "https://www.osibeyond.com/management-team/",
+        "verification_status": "VERIFIED_PUBLIC_ROLE"
+      },
+      "contact_route": {
+        "status": "VERIFIED_PUBLIC",
+        "source_url": "https://www.osibeyond.com/support/",
+        "email": null,
+        "phone": "+1-301-312-8908",
+        "contact_form_url": "https://www.osibeyond.com/support/"
+      },
+      "discovery": {
+        "status": "NOT_STARTED",
+        "workflow_frequency_per_week": null,
+        "report_preparation_minutes": null,
+        "baseline_sample_count": 0,
+        "assisted_sample_count": 0,
+        "discovery_notes": null
+      },
+      "pilot": {
+        "qualification": "NOT_ASSESSED",
+        "data_scope_confirmed": false,
+        "baseline_measurement_agreed": false,
+        "human_review_required": true,
+        "production_access_authorized": false
+      },
+      "outreach": {
+        "authorized": false,
+        "authorized_on": null,
+        "authorization_source": null
+      }
+    },
+    {
+      "prospect_id": "alliance-infosystems",
+      "company": "Alliance InfoSystems",
+      "prospect_record": "blight/prospects/us-msp/alliance-infosystems.json",
+      "company_source_url": "https://www.ainfosys.com/our-services/managed-it-services/",
+      "fit_signal": "Dedicated support technicians, maintenance, security monitoring, and backup operations.",
+      "decision_maker": {
+        "role_targets": [
+          "Owner / President",
+          "COO / Operations Director",
+          "Service Delivery Director",
+          "Director of Managed Services",
+          "Helpdesk / Service Desk Manager"
+        ],
+        "named_contact": null,
+        "leadership_source_url": null,
+        "verification_status": "ROLE_TARGETS_ONLY"
+      },
+      "contact_route": {
+        "status": "NOT_VERIFIED",
+        "source_url": null,
+        "email": null,
+        "phone": null,
+        "contact_form_url": null
+      },
+      "discovery": {
+        "status": "NOT_STARTED",
+        "workflow_frequency_per_week": null,
+        "report_preparation_minutes": null,
+        "baseline_sample_count": 0,
+        "assisted_sample_count": 0,
+        "discovery_notes": null
+      },
+      "pilot": {
+        "qualification": "NOT_ASSESSED",
+        "data_scope_confirmed": false,
+        "baseline_measurement_agreed": false,
+        "human_review_required": true,
+        "production_access_authorized": false
+      },
+      "outreach": {
+        "authorized": false,
+        "authorized_on": null,
+        "authorization_source": null
+      }
+    },
+    {
+      "prospect_id": "key-msp",
+      "company": "Key MSP",
+      "prospect_record": "blight/prospects/us-msp/key-msp.json",
+      "company_source_url": "https://keymsp.com/managed-it-support/",
+      "fit_signal": "Unlimited helpdesk, 24/7 monitoring, proactive patching, and cloud administration.",
+      "decision_maker": {
+        "role_targets": [
+          "Owner / President",
+          "COO / Operations Director",
+          "Service Delivery Director",
+          "Director of Managed Services",
+          "Helpdesk / Service Desk Manager"
+        ],
+        "named_contact": null,
+        "leadership_source_url": null,
+        "verification_status": "ROLE_TARGETS_ONLY"
+      },
+      "contact_route": {
+        "status": "NOT_VERIFIED",
+        "source_url": null,
+        "email": null,
+        "phone": null,
+        "contact_form_url": null
+      },
+      "discovery": {
+        "status": "NOT_STARTED",
+        "workflow_frequency_per_week": null,
+        "report_preparation_minutes": null,
+        "baseline_sample_count": 0,
+        "assisted_sample_count": 0,
+        "discovery_notes": null
+      },
+      "pilot": {
+        "qualification": "NOT_ASSESSED",
+        "data_scope_confirmed": false,
+        "baseline_measurement_agreed": false,
+        "human_review_required": true,
+        "production_access_authorized": false
+      },
+      "outreach": {
+        "authorized": false,
+        "authorized_on": null,
+        "authorization_source": null
+      }
+    },
+    {
+      "prospect_id": "qit-solutions",
+      "company": "QIT Solutions",
+      "prospect_record": "blight/prospects/us-msp/qit-solutions.json",
+      "company_source_url": "https://qitsolutions.com/",
+      "fit_signal": "Managed IT, helpdesk support, monitoring, backups, and disaster recovery.",
+      "decision_maker": {
+        "role_targets": [
+          "Owner / President",
+          "COO / Operations Director",
+          "Service Delivery Director",
+          "Director of Managed Services",
+          "Helpdesk / Service Desk Manager"
+        ],
+        "named_contact": null,
+        "leadership_source_url": null,
+        "verification_status": "ROLE_TARGETS_ONLY"
+      },
+      "contact_route": {
+        "status": "NOT_VERIFIED",
+        "source_url": null,
+        "email": null,
+        "phone": null,
+        "contact_form_url": null
+      },
+      "discovery": {
+        "status": "NOT_STARTED",
+        "workflow_frequency_per_week": null,
+        "report_preparation_minutes": null,
+        "baseline_sample_count": 0,
+        "assisted_sample_count": 0,
+        "discovery_notes": null
+      },
+      "pilot": {
+        "qualification": "NOT_ASSESSED",
+        "data_scope_confirmed": false,
+        "baseline_measurement_agreed": false,
+        "human_review_required": true,
+        "production_access_authorized": false
+      },
+      "outreach": {
+        "authorized": false,
+        "authorized_on": null,
+        "authorization_source": null
+      }
+    },
+    {
+      "prospect_id": "levelup-msp",
+      "company": "LevelUp MSP",
+      "prospect_record": "blight/prospects/us-msp/levelup-msp.json",
+      "company_source_url": "https://levelupmspsj.com/",
+      "fit_signal": "Managed IT and cybersecurity support with remote support and compliance services.",
+      "decision_maker": {
+        "role_targets": [
+          "Owner / President",
+          "COO / Operations Director",
+          "Service Delivery Director",
+          "Director of Managed Services",
+          "Helpdesk / Service Desk Manager"
+        ],
+        "named_contact": null,
+        "leadership_source_url": null,
+        "verification_status": "ROLE_TARGETS_ONLY"
+      },
+      "contact_route": {
+        "status": "NOT_VERIFIED",
+        "source_url": null,
+        "email": null,
+        "phone": null,
+        "contact_form_url": null
+      },
+      "discovery": {
+        "status": "NOT_STARTED",
+        "workflow_frequency_per_week": null,
+        "report_preparation_minutes": null,
+        "baseline_sample_count": 0,
+        "assisted_sample_count": 0,
+        "discovery_notes": null
+      },
+      "pilot": {
+        "qualification": "NOT_ASSESSED",
+        "data_scope_confirmed": false,
+        "baseline_measurement_agreed": false,
+        "human_review_required": true,
+        "production_access_authorized": false
+      },
+      "outreach": {
+        "authorized": false,
+        "authorized_on": null,
+        "authorization_source": null
+      }
+    },
+    {
+      "prospect_id": "parachute",
+      "company": "Parachute",
+      "prospect_record": "blight/prospects/us-msp/parachute.json",
+      "company_source_url": "https://parachute.cloud/managed-it-services/",
+      "fit_signal": "Managed IT support across multiple California offices.",
+      "decision_maker": {
+        "role_targets": [
+          "Owner / President",
+          "COO / Operations Director",
+          "Service Delivery Director",
+          "Director of Managed Services",
+          "Helpdesk / Service Desk Manager"
+        ],
+        "named_contact": null,
+        "leadership_source_url": null,
+        "verification_status": "ROLE_TARGETS_ONLY"
+      },
+      "contact_route": {
+        "status": "NOT_VERIFIED",
+        "source_url": null,
+        "email": null,
+        "phone": null,
+        "contact_form_url": null
+      },
+      "discovery": {
+        "status": "NOT_STARTED",
+        "workflow_frequency_per_week": null,
+        "report_preparation_minutes": null,
+        "baseline_sample_count": 0,
+        "assisted_sample_count": 0,
+        "discovery_notes": null
+      },
+      "pilot": {
+        "qualification": "NOT_ASSESSED",
+        "data_scope_confirmed": false,
+        "baseline_measurement_agreed": false,
+        "human_review_required": true,
+        "production_access_authorized": false
+      },
+      "outreach": {
+        "authorized": false,
+        "authorized_on": null,
+        "authorization_source": null
+      }
+    },
+    {
+      "prospect_id": "quinn-technology",
+      "company": "Quinn Technology Solutions",
+      "prospect_record": "blight/prospects/us-msp/quinn-technology.json",
+      "company_source_url": "https://www.quinn-tech.com/",
+      "fit_signal": "Fully managed and co-managed IT, helpdesk coverage, and remote/on-site support.",
+      "decision_maker": {
+        "role_targets": [
+          "Owner / President",
+          "COO / Operations Director",
+          "Service Delivery Director",
+          "Director of Managed Services",
+          "Helpdesk / Service Desk Manager"
+        ],
+        "named_contact": null,
+        "leadership_source_url": null,
+        "verification_status": "ROLE_TARGETS_ONLY"
+      },
+      "contact_route": {
+        "status": "NOT_VERIFIED",
+        "source_url": null,
+        "email": null,
+        "phone": null,
+        "contact_form_url": null
+      },
+      "discovery": {
+        "status": "NOT_STARTED",
+        "workflow_frequency_per_week": null,
+        "report_preparation_minutes": null,
+        "baseline_sample_count": 0,
+        "assisted_sample_count": 0,
+        "discovery_notes": null
+      },
+      "pilot": {
+        "qualification": "NOT_ASSESSED",
+        "data_scope_confirmed": false,
+        "baseline_measurement_agreed": false,
+        "human_review_required": true,
+        "production_access_authorized": false
+      },
+      "outreach": {
+        "authorized": false,
+        "authorized_on": null,
+        "authorization_source": null
+      }
+    },
+    {
+      "prospect_id": "setton-consulting",
+      "company": "Setton Consulting",
+      "prospect_record": "blight/prospects/us-msp/setton-consulting.json",
+      "company_source_url": "https://settonconsulting.com/managed-it",
+      "fit_signal": "Helpdesk support, network management, endpoint security, and backup services.",
+      "decision_maker": {
+        "role_targets": [
+          "Owner / President",
+          "COO / Operations Director",
+          "Service Delivery Director",
+          "Director of Managed Services",
+          "Helpdesk / Service Desk Manager"
+        ],
+        "named_contact": null,
+        "leadership_source_url": null,
+        "verification_status": "ROLE_TARGETS_ONLY"
+      },
+      "contact_route": {
+        "status": "NOT_VERIFIED",
+        "source_url": null,
+        "email": null,
+        "phone": null,
+        "contact_form_url": null
+      },
+      "discovery": {
+        "status": "NOT_STARTED",
+        "workflow_frequency_per_week": null,
+        "report_preparation_minutes": null,
+        "baseline_sample_count": 0,
+        "assisted_sample_count": 0,
+        "discovery_notes": null
+      },
+      "pilot": {
+        "qualification": "NOT_ASSESSED",
+        "data_scope_confirmed": false,
+        "baseline_measurement_agreed": false,
+        "human_review_required": true,
+        "production_access_authorized": false
+      },
+      "outreach": {
+        "authorized": false,
+        "authorized_on": null,
+        "authorization_source": null
+      }
+    },
+    {
+      "prospect_id": "gencare",
+      "company": "GenCare",
+      "prospect_record": "blight/prospects/us-msp/gencare.json",
+      "company_source_url": "https://gencarenow.com/",
+      "fit_signal": "Fully managed IT and outsourced IT support for small and midsized businesses.",
+      "decision_maker": {
+        "role_targets": [
+          "Owner / President",
+          "COO / Operations Director",
+          "Service Delivery Director",
+          "Director of Managed Services",
+          "Helpdesk / Service Desk Manager"
+        ],
+        "named_contact": null,
+        "leadership_source_url": null,
+        "verification_status": "ROLE_TARGETS_ONLY"
+      },
+      "contact_route": {
+        "status": "NOT_VERIFIED",
+        "source_url": null,
+        "email": null,
+        "phone": null,
+        "contact_form_url": null
+      },
+      "discovery": {
+        "status": "NOT_STARTED",
+        "workflow_frequency_per_week": null,
+        "report_preparation_minutes": null,
+        "baseline_sample_count": 0,
+        "assisted_sample_count": 0,
+        "discovery_notes": null
+      },
+      "pilot": {
+        "qualification": "NOT_ASSESSED",
+        "data_scope_confirmed": false,
+        "baseline_measurement_agreed": false,
+        "human_review_required": true,
+        "production_access_authorized": false
+      },
+      "outreach": {
+        "authorized": false,
+        "authorized_on": null,
+        "authorization_source": null
+      }
+    },
+    {
+      "prospect_id": "supportmax",
+      "company": "SupportMax",
+      "prospect_record": "blight/prospects/us-msp/supportmax.json",
+      "company_source_url": "https://supportmax.com/managed-it-services/",
+      "fit_signal": "Employee helpdesk, proactive monitoring, patching, onsite support, and vendor coordination.",
+      "decision_maker": {
+        "role_targets": [
+          "Owner / President",
+          "COO / Operations Director",
+          "Service Delivery Director",
+          "Director of Managed Services",
+          "Helpdesk / Service Desk Manager"
+        ],
+        "named_contact": null,
+        "leadership_source_url": null,
+        "verification_status": "ROLE_TARGETS_ONLY"
+      },
+      "contact_route": {
+        "status": "NOT_VERIFIED",
+        "source_url": null,
+        "email": null,
+        "phone": null,
+        "contact_form_url": null
+      },
+      "discovery": {
+        "status": "NOT_STARTED",
+        "workflow_frequency_per_week": null,
+        "report_preparation_minutes": null,
+        "baseline_sample_count": 0,
+        "assisted_sample_count": 0,
+        "discovery_notes": null
+      },
+      "pilot": {
+        "qualification": "NOT_ASSESSED",
+        "data_scope_confirmed": false,
+        "baseline_measurement_agreed": false,
+        "human_review_required": true,
+        "production_access_authorized": false
+      },
+      "outreach": {
+        "authorized": false,
+        "authorized_on": null,
+        "authorization_source": null
+      }
+    },
+    {
+      "prospect_id": "advran",
+      "company": "AdVran",
+      "prospect_record": "blight/prospects/us-msp/advran.json",
+      "company_source_url": "https://advran.com/services/help-desk-end-user-support/",
+      "fit_signal": "24/7 helpdesk, SLA-based response, ticket reporting, and end-user support.",
+      "decision_maker": {
+        "role_targets": [
+          "Owner / President",
+          "COO / Operations Director",
+          "Service Delivery Director",
+          "Director of Managed Services",
+          "Helpdesk / Service Desk Manager"
+        ],
+        "named_contact": null,
+        "leadership_source_url": null,
+        "verification_status": "ROLE_TARGETS_ONLY"
+      },
+      "contact_route": {
+        "status": "NOT_VERIFIED",
+        "source_url": null,
+        "email": null,
+        "phone": null,
+        "contact_form_url": null
+      },
+      "discovery": {
+        "status": "NOT_STARTED",
+        "workflow_frequency_per_week": null,
+        "report_preparation_minutes": null,
+        "baseline_sample_count": 0,
+        "assisted_sample_count": 0,
+        "discovery_notes": null
+      },
+      "pilot": {
+        "qualification": "NOT_ASSESSED",
+        "data_scope_confirmed": false,
+        "baseline_measurement_agreed": false,
+        "human_review_required": true,
+        "production_access_authorized": false
+      },
+      "outreach": {
+        "authorized": false,
+        "authorized_on": null,
+        "authorization_source": null
+      }
+    },
+    {
+      "prospect_id": "click-one-msp",
+      "company": "Click One MSP",
+      "prospect_record": "blight/prospects/us-msp/click-one-msp.json",
+      "company_source_url": "https://clickonemsp.com/",
+      "fit_signal": "Managed IT and 24/7 helpdesk support with response-time commitments.",
+      "decision_maker": {
+        "role_targets": [
+          "Owner / President",
+          "COO / Operations Director",
+          "Service Delivery Director",
+          "Director of Managed Services",
+          "Helpdesk / Service Desk Manager"
+        ],
+        "named_contact": null,
+        "leadership_source_url": null,
+        "verification_status": "ROLE_TARGETS_ONLY"
+      },
+      "contact_route": {
+        "status": "NOT_VERIFIED",
+        "source_url": null,
+        "email": null,
+        "phone": null,
+        "contact_form_url": null
+      },
+      "discovery": {
+        "status": "NOT_STARTED",
+        "workflow_frequency_per_week": null,
+        "report_preparation_minutes": null,
+        "baseline_sample_count": 0,
+        "assisted_sample_count": 0,
+        "discovery_notes": null
+      },
+      "pilot": {
+        "qualification": "NOT_ASSESSED",
+        "data_scope_confirmed": false,
+        "baseline_measurement_agreed": false,
+        "human_review_required": true,
+        "production_access_authorized": false
+      },
+      "outreach": {
+        "authorized": false,
+        "authorized_on": null,
+        "authorization_source": null
+      }
+    },
+    {
+      "prospect_id": "sorcetek",
+      "company": "SorceTek Technology Group",
+      "prospect_record": "blight/prospects/us-msp/sorcetek.json",
+      "company_source_url": "https://sorcetek.com/",
+      "fit_signal": "Helpdesk, 24/7 monitoring, endpoint/server support, and service reporting.",
+      "decision_maker": {
+        "role_targets": [
+          "Owner / President",
+          "COO / Operations Director",
+          "Service Delivery Director",
+          "Director of Managed Services",
+          "Helpdesk / Service Desk Manager"
+        ],
+        "named_contact": null,
+        "leadership_source_url": null,
+        "verification_status": "ROLE_TARGETS_ONLY"
+      },
+      "contact_route": {
+        "status": "NOT_VERIFIED",
+        "source_url": null,
+        "email": null,
+        "phone": null,
+        "contact_form_url": null
+      },
+      "discovery": {
+        "status": "NOT_STARTED",
+        "workflow_frequency_per_week": null,
+        "report_preparation_minutes": null,
+        "baseline_sample_count": 0,
+        "assisted_sample_count": 0,
+        "discovery_notes": null
+      },
+      "pilot": {
+        "qualification": "NOT_ASSESSED",
+        "data_scope_confirmed": false,
+        "baseline_measurement_agreed": false,
+        "human_review_required": true,
+        "production_access_authorized": false
+      },
+      "outreach": {
+        "authorized": false,
+        "authorized_on": null,
+        "authorization_source": null
+      }
+    },
+    {
+      "prospect_id": "dag-tech",
+      "company": "DAG Tech",
+      "prospect_record": "blight/prospects/us-msp/dag-tech.json",
+      "company_source_url": "https://www.dagtech.com/it-services/managed-it-services/",
+      "fit_signal": "24/7 helpdesk, co-managed IT, incident support, and quarterly performance reports.",
+      "decision_maker": {
+        "role_targets": [
+          "Owner / President",
+          "COO / Operations Director",
+          "Service Delivery Director",
+          "Director of Managed Services",
+          "Helpdesk / Service Desk Manager"
+        ],
+        "named_contact": null,
+        "leadership_source_url": "https://www.dagtech.com/",
+        "verification_status": "ROLE_TARGETS_ONLY"
+      },
+      "contact_route": null,
+      "discovery": {
+        "status": "NOT_STARTED",
+        "workflow_frequency_per_week": null,
+        "report_preparation_minutes": null,
+        "baseline_sample_count": 0,
+        "assisted_sample_count": 0,
+        "discovery_notes": null
+      },
+      "pilot": {
+        "qualification": "NOT_ASSESSED",
+        "data_scope_confirmed": false,
+        "baseline_measurement_agreed": false,
+        "human_review_required": true,
+        "production_access_authorized": false
+      },
+      "outreach": {
+        "authorized": false,
+        "authorized_on": null,
+        "authorization_source": null
+      }
+    },
+    {
+      "prospect_id": "onward-technologies",
+      "company": "Onward Technologies",
+      "prospect_record": "blight/prospects/us-msp/onward-technologies.json",
+      "company_source_url": "https://onwardtek.com/services/managed-services/helpdesk-services/",
+      "fit_signal": "Incident and ticket management, escalation, reporting, and knowledge-base workflows.",
+      "decision_maker": {
+        "role_targets": [
+          "Owner / President",
+          "COO / Operations Director",
+          "Service Delivery Director",
+          "Director of Managed Services",
+          "Helpdesk / Service Desk Manager"
+        ],
+        "named_contact": null,
+        "leadership_source_url": null,
+        "verification_status": "ROLE_TARGETS_ONLY"
+      },
+      "contact_route": {
+        "status": "VERIFIED_PUBLIC",
+        "source_url": "https://onwardtek.com/contact-us/",
+        "email": "sales@onwardtek.com",
+        "phone": "+1-312-795-9500",
+        "contact_form_url": "https://onwardtek.com/contact-us/"
+      },
+      "discovery": {
+        "status": "NOT_STARTED",
+        "workflow_frequency_per_week": null,
+        "report_preparation_minutes": null,
+        "baseline_sample_count": 0,
+        "assisted_sample_count": 0,
+        "discovery_notes": null
+      },
+      "pilot": {
+        "qualification": "NOT_ASSESSED",
+        "data_scope_confirmed": false,
+        "baseline_measurement_agreed": false,
+        "human_review_required": true,
+        "production_access_authorized": false
+      },
+      "outreach": {
+        "authorized": false,
+        "authorized_on": null,
+        "authorization_source": null
+      }
+    },
+    {
+      "prospect_id": "american-technology-services",
+      "company": "American Technology Services",
+      "prospect_record": "blight/prospects/us-msp/american-technology-services.json",
+      "company_source_url": "https://networkats.com/solutions/it-management/managed-it-services/",
+      "fit_signal": "24/7 helpdesk, priority-based handling, documented escalation, and service reporting.",
+      "decision_maker": {
+        "role_targets": [
+          "Owner / President",
+          "COO / Operations Director",
+          "Service Delivery Director",
+          "Director of Managed Services",
+          "Helpdesk / Service Desk Manager"
+        ],
+        "named_contact": {
+          "name": "Dee Alvarez",
+          "title": "Vice President, Operations",
+          "source_url": "https://networkats.com/about-us/our-leadership/"
+        },
+        "leadership_source_url": "https://networkats.com/about-us/our-leadership/",
+        "verification_status": "VERIFIED_PUBLIC_ROLE"
+      },
+      "contact_route": {
+        "status": "NOT_VERIFIED",
+        "source_url": null,
+        "email": null,
+        "phone": null,
+        "contact_form_url": null
+      },
+      "discovery": {
+        "status": "NOT_STARTED",
+        "workflow_frequency_per_week": null,
+        "report_preparation_minutes": null,
+        "baseline_sample_count": 0,
+        "assisted_sample_count": 0,
+        "discovery_notes": null
+      },
+      "pilot": {
+        "qualification": "NOT_ASSESSED",
+        "data_scope_confirmed": false,
+        "baseline_measurement_agreed": false,
+        "human_review_required": true,
+        "production_access_authorized": false
+      },
+      "outreach": {
+        "authorized": false,
+        "authorized_on": null,
+        "authorization_source": null
+      }
+    },
+    {
+      "prospect_id": "facet-msp",
+      "company": "Facet MSP",
+      "prospect_record": "blight/prospects/us-msp/facet-msp.json",
+      "company_source_url": "https://www.facetmsp.com/",
+      "fit_signal": "Managed IT support team, 24/7 monitoring, and multi-office operations.",
+      "decision_maker": {
+        "role_targets": [
+          "Owner / President",
+          "COO / Operations Director",
+          "Service Delivery Director",
+          "Director of Managed Services",
+          "Helpdesk / Service Desk Manager"
+        ],
+        "named_contact": null,
+        "leadership_source_url": null,
+        "verification_status": "ROLE_TARGETS_ONLY"
+      },
+      "contact_route": {
+        "status": "NOT_VERIFIED",
+        "source_url": null,
+        "email": null,
+        "phone": null,
+        "contact_form_url": null
+      },
+      "discovery": {
+        "status": "NOT_STARTED",
+        "workflow_frequency_per_week": null,
+        "report_preparation_minutes": null,
+        "baseline_sample_count": 0,
+        "assisted_sample_count": 0,
+        "discovery_notes": null
+      },
+      "pilot": {
+        "qualification": "NOT_ASSESSED",
+        "data_scope_confirmed": false,
+        "baseline_measurement_agreed": false,
+        "human_review_required": true,
+        "production_access_authorized": false
+      },
+      "outreach": {
+        "authorized": false,
+        "authorized_on": null,
+        "authorization_source": null
+      }
+    },
+    {
+      "prospect_id": "miles-it",
+      "company": "Miles IT",
+      "prospect_record": "blight/prospects/us-msp/miles-it.json",
+      "company_source_url": "https://www.milesit.com/lp/msp-for-businesses/",
+      "fit_signal": "24/7 helpdesk, onsite support, cybersecurity monitoring, and co-managed IT.",
+      "decision_maker": {
+        "role_targets": [
+          "Owner / President",
+          "COO / Operations Director",
+          "Service Delivery Director",
+          "Director of Managed Services",
+          "Helpdesk / Service Desk Manager"
+        ],
+        "named_contact": null,
+        "leadership_source_url": null,
+        "verification_status": "ROLE_TARGETS_ONLY"
+      },
+      "contact_route": {
+        "status": "NOT_VERIFIED",
+        "source_url": null,
+        "email": null,
+        "phone": null,
+        "contact_form_url": null
+      },
+      "discovery": {
+        "status": "NOT_STARTED",
+        "workflow_frequency_per_week": null,
+        "report_preparation_minutes": null,
+        "baseline_sample_count": 0,
+        "assisted_sample_count": 0,
+        "discovery_notes": null
+      },
+      "pilot": {
+        "qualification": "NOT_ASSESSED",
+        "data_scope_confirmed": false,
+        "baseline_measurement_agreed": false,
+        "human_review_required": true,
+        "production_access_authorized": false
+      },
+      "outreach": {
+        "authorized": false,
+        "authorized_on": null,
+        "authorization_source": null
+      }
+    },
+    {
+      "prospect_id": "managed-by-cst",
+      "company": "Managed By CST",
+      "prospect_record": "blight/prospects/us-msp/managed-by-cst.json",
+      "company_source_url": "https://managedbycst.com/managed-services/",
+      "fit_signal": "24-hour monitoring, problem resolution, and managed service operations.",
+      "decision_maker": {
+        "role_targets": [
+          "Owner / President",
+          "COO / Operations Director",
+          "Service Delivery Director",
+          "Director of Managed Services",
+          "Helpdesk / Service Desk Manager"
+        ],
+        "named_contact": null,
+        "leadership_source_url": null,
+        "verification_status": "ROLE_TARGETS_ONLY"
+      },
+      "contact_route": {
+        "status": "NOT_VERIFIED",
+        "source_url": null,
+        "email": null,
+        "phone": null,
+        "contact_form_url": null
+      },
+      "discovery": {
+        "status": "NOT_STARTED",
+        "workflow_frequency_per_week": null,
+        "report_preparation_minutes": null,
+        "baseline_sample_count": 0,
+        "assisted_sample_count": 0,
+        "discovery_notes": null
+      },
+      "pilot": {
+        "qualification": "NOT_ASSESSED",
+        "data_scope_confirmed": false,
+        "baseline_measurement_agreed": false,
+        "human_review_required": true,
+        "production_access_authorized": false
+      },
+      "outreach": {
+        "authorized": false,
+        "authorized_on": null,
+        "authorization_source": null
+      }
+    }
+  ]
+}
