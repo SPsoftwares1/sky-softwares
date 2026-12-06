@@ -1,0 +1,14 @@
+[package]
+name = "dread-formal-verification"
+version = "0.1.0"
+edition = "2021"
+description = "Lean 4 proof actuator and deterministic verification boundary for Dread"
+license = "MIT"
+
+[lib]
+name = "dread_formal_verification"
+path = "src/lib.rs"
+
+[[bin]]
+name = "lean4-verify"
+path = "src/main.rs"
