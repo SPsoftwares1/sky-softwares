@@ -142,6 +142,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Verify Dread action-state theorems through Rust Lean4Device
         run: cargo run -p dread-formal-verification --bin lean4-verify -- organs/formal-verification organs/formal-verification/DreadFormal.lean
+      - name: Check Rust formatting
+        run: cargo fmt -p dread-formal-verification -- --check
       - name: Test Rust Lean4Device actuator
         run: cargo test -p dread-formal-verification
       - name: Lint Rust Lean4Device actuator
