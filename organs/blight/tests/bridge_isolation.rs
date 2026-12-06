@@ -147,27 +147,23 @@ fn ready_record_without_primary_source_is_rejected() {
 
 #[test]
 fn rejects_unparseable_compensation_even_when_verification_flag_is_true() {
-    let mut raw = serde_json::to_value(employment(
-        ApplicationStatus::ReadyToApply,
-        true,
-        true,
-    ))
-    .expect("serialize valid employment");
-    raw["kind"]["details"]["pay_range"] =
-        serde_json::Value::String("EUR 45,000-65,000".into());
+    let mut raw = serde_json::to_value(employment(ApplicationStatus::ReadyToApply, true, true))
+        .expect("serialize valid employment");
+    raw["kind"]["details"]["pay_range"] = serde_json::Value::String("EUR 45,000-65,000".into());
     let record: Opportunity =
         serde_json::from_value(raw).expect("deserialize malformed compensation record");
     let output = temp_dir();
-    let (manifests, rejected) =
-        run_factory_batch(&[record], &output).expect("batch build");
+    let (manifests, rejected) = run_factory_batch(&[record], &output).expect("batch build");
     assert!(manifests.is_empty());
     assert!(matches!(
         rejected.as_slice(),
-        [blight_engine::bridge::BridgeRejection::FailedEvidenceGates {
-            compensation: true,
-            has_pay_range: false,
-            ..
-        }]
+        [
+            blight_engine::bridge::BridgeRejection::FailedEvidenceGates {
+                compensation: true,
+                has_pay_range: false,
+                ..
+            }
+        ]
     ));
     assert!(!output.exists());
 }
