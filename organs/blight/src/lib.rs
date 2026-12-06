@@ -4,7 +4,7 @@ use blight_engine::{
 };
 use sha2::{Digest, Sha256};
 use std::{
-    fs::{self, File, OpenOptions},
+    fs::{self, OpenOptions},
     io::{self, Write},
     path::{Path, PathBuf},
 };
@@ -91,35 +91,13 @@ pub fn build_deterministic_packet_asset(
 pub fn run_factory_batch(
     ledger_snapshot: &[Opportunity],
     out_dir: &Path,
-) -> (Vec<PackagedAssetManifest>, Vec<BridgeRejection>) {
+) -> Result<(Vec<PackagedAssetManifest>, Vec<BridgeRejection>), FactoryError> {
     let (admitted, rejected) = extract_admissible_packets(ledger_snapshot);
     let mut manifests = Vec::with_capacity(admitted.len());
-    let mut build_rejections = Vec::new();
 
     for packet in &admitted {
-        match build_deterministic_packet_asset(packet, out_dir) {
-            Ok(manifest) => manifests.push(manifest),
-            Err(error) => {
-                build_rejections.push(BridgeRejection::FailedEvidenceGates {
-                    record_id: packet.record_id().to_owned(),
-                    remote_us: true,
-                    employer_source: true,
-                    compensation: true,
-                    experience: true,
-                    has_pay_range: true,
-                    has_primary_source: true,
-                });
-                let _ = error;
-            }
-        }
+        manifests.push(build_deterministic_packet_asset(packet, out_dir)?);
     }
 
-    let mut all_rejections = rejected;
-    all_rejections.extend(build_rejections);
-    (manifests, all_rejections)
-}
-
-#[allow(dead_code)]
-fn _sync_directory(path: &Path) -> io::Result<()> {
-    File::open(path)?.sync_all()
+    Ok((manifests, rejected))
 }
