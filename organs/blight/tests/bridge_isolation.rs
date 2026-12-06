@@ -1,7 +1,7 @@
 use blight_asset_factory::{build_deterministic_packet_asset, run_factory_batch};
 use blight_engine::{
     ApplicationStatus, CommercialOpportunity, CommercialStage, EmploymentOpportunity,
-    EmploymentType, Evidence, EvidenceLevel, NewOpportunity, Opportunity, OpportunityKind, Stage,
+    EmploymentType, Evidence, EvidenceLevel, NewOpportunity, Opportunity, OpportunityKind,
 };
 use std::{env, fs, path::PathBuf, time::{SystemTime, UNIX_EPOCH}};
 
@@ -84,7 +84,7 @@ fn commercial_domains_never_reach_the_asset_builder() {
         commercial(CommercialStage::RevenueRecognized),
     ];
     let output = temp_dir();
-    let (manifests, rejected) = run_factory_batch(&records, &output);
+    let (manifests, rejected) = run_factory_batch(&records, &output).expect("batch build");
     assert!(manifests.is_empty());
     assert_eq!(rejected.len(), records.len());
     assert!(rejected.iter().all(|reason| matches!(
@@ -113,7 +113,7 @@ fn legacy_json_missing_evidence_flags_is_rejected() {
 
     let parsed: Opportunity = serde_json::from_value(legacy).expect("legacy record defaults flags");
     let output = temp_dir();
-    let (manifests, rejected) = run_factory_batch(&[parsed], &output);
+    let (manifests, rejected) = run_factory_batch(&[parsed], &output).expect("batch build");
     assert!(manifests.is_empty());
     assert_eq!(rejected.len(), 1);
     assert!(!output.exists());
@@ -123,7 +123,7 @@ fn legacy_json_missing_evidence_flags_is_rejected() {
 fn ready_record_without_primary_source_is_rejected() {
     let record = employment(ApplicationStatus::ReadyToApply, true, false);
     let output = temp_dir();
-    let (manifests, rejected) = run_factory_batch(&[record], &output);
+    let (manifests, rejected) = run_factory_batch(&[record], &output).expect("batch build");
     assert!(manifests.is_empty());
     assert_eq!(rejected.len(), 1);
     assert!(!output.exists());
@@ -143,7 +143,7 @@ fn non_ready_employment_is_rejected() {
 fn verified_employment_builds_deterministic_local_packet_without_submission() {
     let record = employment(ApplicationStatus::ReadyToApply, true, true);
     let output = temp_dir();
-    let (manifests, rejected) = run_factory_batch(&[record.clone()], &output);
+    let (manifests, rejected) = run_factory_batch(&[record.clone()], &output).expect("batch build");
     assert!(rejected.is_empty());
     assert_eq!(manifests.len(), 1);
     assert!(!manifests[0].external_submission_performed);
@@ -154,7 +154,7 @@ fn verified_employment_builds_deterministic_local_packet_without_submission() {
     assert_eq!(packet["pay_range"]["max_usd"], 65_000);
     assert!(packet.get("measured_revenue_cents").is_none());
 
-    let (again, rejected_again) = run_factory_batch(&[record], &output);
+    let (again, rejected_again) = run_factory_batch(&[record], &output).expect("repeat batch build");
     assert!(rejected_again.is_empty());
     let second = fs::read(&again[0].output_bundle_path).expect("packet overwritten deterministically");
     assert_eq!(first, second);
