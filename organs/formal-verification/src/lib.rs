@@ -5,6 +5,7 @@
 //! external program behavior unless that behavior is specified and connected
 //! to the theorem being checked.
 
+use sha2::{Digest, Sha256};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -56,6 +57,15 @@ pub struct VerificationReport {
     pub source: PathBuf,
     pub stdout: String,
     pub stderr: String,
+    pub source_sha256: String,
+    pub lean_toolchain: String,
+    pub status: VerificationStatus,
+}
+
+/// The narrowest claim made by a successful Lean invocation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VerificationStatus {
+    KernelAccepted,
 }
 
 #[derive(Debug)]
@@ -63,6 +73,8 @@ pub enum VerificationError {
     InvalidProjectRoot(PathBuf),
     SourceOutsideProject(PathBuf),
     NonLeanSource(PathBuf),
+    SourceChangedDuringVerification(PathBuf),
+    SourceReadFailed { path: PathBuf, source: std::io::Error },
     LakeUnavailable(std::io::Error),
     LeanRejected {
         source: PathBuf,
@@ -78,6 +90,8 @@ impl std::fmt::Display for VerificationError {
             Self::InvalidProjectRoot(path) => write!(f, "invalid Lean project root: {}", path.display()),
             Self::SourceOutsideProject(path) => write!(f, "Lean source is outside the configured project: {}", path.display()),
             Self::NonLeanSource(path) => write!(f, "verification input must be a .lean file: {}", path.display()),
+            Self::SourceChangedDuringVerification(path) => write!(f, "Lean source changed while it was being verified: {}", path.display()),
+            Self::SourceReadFailed { path, source } => write!(f, "could not read Lean source {}: {source}", path.display()),
             Self::LakeUnavailable(error) => write!(f, "could not start Lake: {error}"),
             Self::LeanRejected { source, status, stderr, .. } => {
                 write!(f, "Lean rejected {} (exit {:?}): {}", source.display(), status, stderr.trim())
@@ -130,6 +144,17 @@ impl Lean4Device {
         let relative_source = source
             .strip_prefix(&self.project_root)
             .map_err(|_| VerificationError::SourceOutsideProject(source.clone()))?;
+        let source_bytes = std::fs::read(&source).map_err(|source_error| VerificationError::SourceReadFailed {
+            path: source.clone(),
+            source: source_error,
+        })?;
+        let source_sha256 = format!("{:x}", Sha256::digest(&source_bytes));
+        let lean_toolchain = std::fs::read_to_string(self.project_root.join("lean-toolchain"))
+            .map_err(|source_error| VerificationError::SourceReadFailed {
+                path: self.project_root.join("lean-toolchain"),
+                source: source_error,
+            })?;
+
         let output: Output = Command::new(&self.lake_executable)
             .current_dir(&self.project_root)
             .arg("env")
@@ -145,10 +170,20 @@ impl Lean4Device {
                 stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
             });
         }
+        let verified_bytes = std::fs::read(&source).map_err(|source_error| VerificationError::SourceReadFailed {
+            path: source.clone(),
+            source: source_error,
+        })?;
+        if format!("{:x}", Sha256::digest(&verified_bytes)) != source_sha256 {
+            return Err(VerificationError::SourceChangedDuringVerification(source));
+        }
         Ok(VerificationReport {
             source,
             stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
             stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+            source_sha256,
+            lean_toolchain: lean_toolchain.trim().to_owned(),
+            status: VerificationStatus::KernelAccepted,
         })
     }
 
