@@ -8,9 +8,11 @@ kernel checks propositions and proof terms.
 ## Verification contract
 
 The governing rule is **AI proposal != truth**. A generated proof or source
-module is untrusted until Lean accepts its declarations. A zero exit status
-from the Lean kernel is the acceptance signal; diagnostic text is not parsed
-to infer success.
+module is untrusted until Lean accepts its declarations. A zero exit status from the Lean kernel is recorded as `KernelAccepted`,
+not as proof that arbitrary external code conforms to the theorem. Each receipt
+includes the source SHA-256 and pinned Lean toolchain string. The source digest
+is checked again after Lean exits to detect concurrent source modification.
+Diagnostic text is never parsed to infer success.
 
 The initial formal model specifies the Dread action lifecycle:
 - idle to proposed
@@ -29,8 +31,9 @@ call the runtime gate and preserve the modeled state.
 dread-formal-verification::Lean4Device invokes Lake to run Lean on one source
 file. It confines source paths to the configured Lean project, requires a
 Lean extension, captures stdout/stderr, and treats only a successful process
-exit as acceptance. It does not execute AI-proposed shell commands or write
-to persistent verified memory.
+exit as kernel acceptance. It does not execute AI-proposed shell commands or
+write to persistent verified memory. The CLI reports `KERNEL ACCEPTED` and
+prints the source digest; it never labels an arbitrary Lean file `FORMALLY VERIFIED`.
 
 From the repository root:
 - cargo test --manifest-path organs/formal-verification/Cargo.toml
