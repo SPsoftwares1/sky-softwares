@@ -31,11 +31,11 @@ fn main() -> ExitCode {
     };
     match device.verify_file(source) {
         Ok(report) => {
-            println!("KERNEL ACCEPTED: {}", report.source.display());
-            println!("SOURCE SHA-256: {}", report.source_sha256);
-            println!("LEAN TOOLCHAIN: {}", report.lean_toolchain);
-            if !report.stdout.is_empty() {
-                print!("{}", report.stdout);
+            println!("KERNEL ACCEPTED: {}", report.source().display());
+            println!("SOURCE SHA-256: {}", report.source_sha256());
+            println!("LEAN TOOLCHAIN: {}", report.lean_toolchain());
+            if !report.stdout().is_empty() {
+                print!("{}", report.stdout());
             }
             ExitCode::SUCCESS
         }
