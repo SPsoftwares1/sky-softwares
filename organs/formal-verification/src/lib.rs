@@ -8,7 +8,10 @@
 use sha2::{Digest, Sha256};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::io::{self, Read};
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
 
 #[cfg(feature = "zig-ffi")]
 #[link(name = "dk_zig_engine", kind = "static")]
@@ -50,6 +53,7 @@ pub fn check_action_transition(
 pub struct Lean4Device {
     project_root: PathBuf,
     lake_executable: PathBuf,
+    timeout: Duration,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,6 +64,8 @@ pub struct VerificationReport {
     source_sha256: String,
     lean_toolchain: String,
     status: VerificationStatus,
+    stdout_truncated: bool,
+    stderr_truncated: bool,
 }
 
 impl VerificationReport {
@@ -73,6 +79,14 @@ impl VerificationReport {
 
     pub fn stderr(&self) -> &str {
         &self.stderr
+    }
+
+    pub fn stdout_truncated(&self) -> bool {
+        self.stdout_truncated
+    }
+
+    pub fn stderr_truncated(&self) -> bool {
+        self.stderr_truncated
     }
 
     pub fn source_sha256(&self) -> &str {
@@ -101,6 +115,11 @@ pub enum VerificationError {
     NonLeanSource(PathBuf),
     SourceChangedDuringVerification(PathBuf),
     SourceReadFailed { path: PathBuf, source: std::io::Error },
+    InvalidTimeout,
+    TimedOut { source: PathBuf, timeout_ms: u128 },
+    WaitFailed { source: PathBuf, error: std::io::Error },
+    OutputCaptureFailed { stream: &'static str, error: std::io::Error },
+    OutputReaderPanicked(&'static str),
     LakeUnavailable(std::io::Error),
     LeanRejected {
         source: PathBuf,
@@ -118,6 +137,11 @@ impl std::fmt::Display for VerificationError {
             Self::NonLeanSource(path) => write!(f, "verification input must be a .lean file: {}", path.display()),
             Self::SourceChangedDuringVerification(path) => write!(f, "Lean source changed while it was being verified: {}", path.display()),
             Self::SourceReadFailed { path, source } => write!(f, "could not read Lean source {}: {source}", path.display()),
+            Self::InvalidTimeout => write!(f, "Lean verification timeout must be greater than zero"),
+            Self::TimedOut { source, timeout_ms } => write!(f, "Lean verification timed out after {timeout_ms} ms: {}", source.display()),
+            Self::WaitFailed { source, error } => write!(f, "could not wait for Lean process {}: {error}", source.display()),
+            Self::OutputCaptureFailed { stream, error } => write!(f, "could not capture Lean {stream}: {error}"),
+            Self::OutputReaderPanicked(stream) => write!(f, "Lean {stream} reader thread panicked"),
             Self::LakeUnavailable(error) => write!(f, "could not start Lake: {error}"),
             Self::LeanRejected { source, status, stderr, .. } => {
                 write!(f, "Lean rejected {} (exit {:?}): {}", source.display(), status, stderr.trim())
@@ -128,6 +152,25 @@ impl std::fmt::Display for VerificationError {
 
 impl std::error::Error for VerificationError {}
 
+const MAX_CAPTURED_OUTPUT_BYTES: usize = 1024 * 1024;
+
+fn read_capped(mut reader: impl Read) -> io::Result<(Vec<u8>, bool)> {
+    let mut captured = Vec::new();
+    let mut truncated = false;
+    let mut buffer = [0_u8; 8192];
+    loop {
+        let count = reader.read(&mut buffer)?;
+        if count == 0 {
+            break;
+        }
+        let available = MAX_CAPTURED_OUTPUT_BYTES.saturating_sub(captured.len());
+        let retained = count.min(available);
+        captured.extend_from_slice(&buffer[..retained]);
+        truncated |= retained < count;
+    }
+    Ok((captured, truncated))
+}
+
 impl Lean4Device {
     pub fn new(project_root: impl Into<PathBuf>) -> Result<Self, VerificationError> {
         Self::with_lake(project_root, PathBuf::from("lake"))
@@ -137,6 +180,17 @@ impl Lean4Device {
         project_root: impl Into<PathBuf>,
         lake_executable: impl Into<PathBuf>,
     ) -> Result<Self, VerificationError> {
+        Self::with_lake_and_timeout(project_root, lake_executable, Duration::from_secs(120))
+    }
+
+    pub fn with_lake_and_timeout(
+        project_root: impl Into<PathBuf>,
+        lake_executable: impl Into<PathBuf>,
+        timeout: Duration,
+    ) -> Result<Self, VerificationError> {
+        if timeout.is_zero() {
+            return Err(VerificationError::InvalidTimeout);
+        }
         let project_root = project_root.into();
         let canonical_root = project_root
             .canonicalize()
@@ -149,6 +203,7 @@ impl Lean4Device {
         Ok(Self {
             project_root: canonical_root,
             lake_executable: lake_executable.into(),
+            timeout,
         })
     }
 
@@ -181,19 +236,57 @@ impl Lean4Device {
                 source: source_error,
             })?;
 
-        let output: Output = Command::new(&self.lake_executable)
+        let mut child = Command::new(&self.lake_executable)
             .current_dir(&self.project_root)
             .arg("env")
             .arg("lean")
             .arg(relative_source)
-            .output()
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
             .map_err(VerificationError::LakeUnavailable)?;
-        if !output.status.success() {
+        let stdout = child.stdout.take().expect("piped stdout is available");
+        let stderr = child.stderr.take().expect("piped stderr is available");
+        let stdout_reader = thread::spawn(move || read_capped(stdout));
+        let stderr_reader = thread::spawn(move || read_capped(stderr));
+        let started = Instant::now();
+        let status = loop {
+            match child.try_wait() {
+                Ok(Some(status)) => break status,
+                Ok(None) if started.elapsed() < self.timeout => thread::sleep(Duration::from_millis(10)),
+                Ok(None) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    let _ = stdout_reader.join();
+                    let _ = stderr_reader.join();
+                    return Err(VerificationError::TimedOut {
+                        source,
+                        timeout_ms: self.timeout.as_millis(),
+                    });
+                }
+                Err(error) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    let _ = stdout_reader.join();
+                    let _ = stderr_reader.join();
+                    return Err(VerificationError::WaitFailed { source, error });
+                }
+            }
+        };
+        let (stdout, stdout_truncated) = stdout_reader
+            .join()
+            .map_err(|_| VerificationError::OutputReaderPanicked("stdout"))?
+            .map_err(|error| VerificationError::OutputCaptureFailed { stream: "stdout", error })?;
+        let (stderr, stderr_truncated) = stderr_reader
+            .join()
+            .map_err(|_| VerificationError::OutputReaderPanicked("stderr"))?
+            .map_err(|error| VerificationError::OutputCaptureFailed { stream: "stderr", error })?;
+        if !status.success() {
             return Err(VerificationError::LeanRejected {
                 source,
-                status: output.status.code(),
-                stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
-                stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+                status: status.code(),
+                stdout: String::from_utf8_lossy(&stdout).into_owned(),
+                stderr: String::from_utf8_lossy(&stderr).into_owned(),
             });
         }
         let verified_bytes = std::fs::read(&source).map_err(|source_error| VerificationError::SourceReadFailed {
@@ -205,11 +298,13 @@ impl Lean4Device {
         }
         Ok(VerificationReport {
             source,
-            stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
-            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+            stdout: String::from_utf8_lossy(&stdout).into_owned(),
+            stderr: String::from_utf8_lossy(&stderr).into_owned(),
             source_sha256,
             lean_toolchain: lean_toolchain.trim().to_owned(),
             status: VerificationStatus::KernelAccepted,
+            stdout_truncated,
+            stderr_truncated,
         })
     }
 
