@@ -9,7 +9,7 @@ use sha2::{Digest, Sha256};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::io::{self, Read};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -135,6 +135,7 @@ pub enum VerificationError {
     InvalidTimeout,
     TimedOut { source: PathBuf, timeout_ms: u128 },
     WaitFailed { source: PathBuf, error: std::io::Error },
+    ProcessTerminationFailed { source: PathBuf, error: std::io::Error },
     OutputCaptureFailed { stream: &'static str, error: std::io::Error },
     OutputReaderPanicked(&'static str),
     LakeUnavailable(std::io::Error),
@@ -157,6 +158,7 @@ impl std::fmt::Display for VerificationError {
             Self::InvalidTimeout => write!(f, "Lean verification timeout must be greater than zero"),
             Self::TimedOut { source, timeout_ms } => write!(f, "Lean verification timed out after {timeout_ms} ms: {}", source.display()),
             Self::WaitFailed { source, error } => write!(f, "could not wait for Lean process {}: {error}", source.display()),
+            Self::ProcessTerminationFailed { source, error } => write!(f, "could not terminate the Lean process group for {}: {error}", source.display()),
             Self::OutputCaptureFailed { stream, error } => write!(f, "could not capture Lean {stream}: {error}"),
             Self::OutputReaderPanicked(stream) => write!(f, "Lean {stream} reader thread panicked"),
             Self::LakeUnavailable(error) => write!(f, "could not start Lake: {error}"),
@@ -186,6 +188,40 @@ fn read_capped(mut reader: impl Read) -> io::Result<(Vec<u8>, bool)> {
         truncated |= retained < count;
     }
     Ok((captured, truncated))
+}
+
+#[cfg(unix)]
+fn configure_process_group(command: &mut Command) {
+    use std::os::unix::process::CommandExt;
+    command.process_group(0);
+}
+
+#[cfg(not(unix))]
+fn configure_process_group(_command: &mut Command) {}
+
+#[cfg(unix)]
+fn terminate_process_tree(child: &mut Child) -> io::Result<()> {
+    let process_group = -(child.id() as libc::pid_t);
+    // SAFETY: a negative PID targets the dedicated process group created for this child.
+    let result = unsafe { libc::kill(process_group, libc::SIGKILL) };
+    if result == -1 {
+        let error = io::Error::last_os_error();
+        if error.raw_os_error() != Some(libc::ESRCH) {
+            return Err(error);
+        }
+    }
+    child.wait().map(|_| ())
+}
+
+#[cfg(not(unix))]
+fn terminate_process_tree(child: &mut Child) -> io::Result<()> {
+    let kill_result = child.kill();
+    let wait_result = child.wait();
+    match (kill_result, wait_result) {
+        (_, Ok(_)) => Ok(()),
+        (Err(error), Err(_)) => Err(error),
+        (Ok(()), Err(error)) => Err(error),
+    }
 }
 
 impl Lean4Device {
@@ -253,15 +289,16 @@ impl Lean4Device {
                 source: source_error,
             })?;
 
-        let mut child = Command::new(&self.lake_executable)
+        let mut command = Command::new(&self.lake_executable);
+        command
             .current_dir(&self.project_root)
             .arg("env")
             .arg("lean")
             .arg(relative_source)
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(VerificationError::LakeUnavailable)?;
+            .stderr(Stdio::piped());
+        configure_process_group(&mut command);
+        let mut child = command.spawn().map_err(VerificationError::LakeUnavailable)?;
         let stdout = child.stdout.take().expect("piped stdout is available");
         let stderr = child.stderr.take().expect("piped stderr is available");
         let stdout_reader = thread::spawn(move || read_capped(stdout));
@@ -272,8 +309,9 @@ impl Lean4Device {
                 Ok(Some(status)) => break status,
                 Ok(None) if started.elapsed() < self.timeout => thread::sleep(Duration::from_millis(10)),
                 Ok(None) => {
-                    let _ = child.kill();
-                    let _ = child.wait();
+                    if let Err(error) = terminate_process_tree(&mut child) {
+                        return Err(VerificationError::ProcessTerminationFailed { source, error });
+                    }
                     let _ = stdout_reader.join();
                     let _ = stderr_reader.join();
                     return Err(VerificationError::TimedOut {
@@ -282,8 +320,7 @@ impl Lean4Device {
                     });
                 }
                 Err(error) => {
-                    let _ = child.kill();
-                    let _ = child.wait();
+                    let _ = terminate_process_tree(&mut child);
                     let _ = stdout_reader.join();
                     let _ = stderr_reader.join();
                     return Err(VerificationError::WaitFailed { source, error });
@@ -446,6 +483,30 @@ mod tests {
             ),
             Err(VerificationError::InvalidTimeout)
         ));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn timeout_terminates_descendants_in_the_lean_process_group() {
+        let project = TempProject::new();
+        let source = project.0.join("Candidate.lean");
+        fs::write(&source, "theorem candidate : True := by trivial\\n").expect("write source");
+        let marker = project.0.join("descendant-survived");
+        let body = format!("(sleep 0.25; printf leaked > '{}') & wait", marker.display());
+        let lake = fake_lake(&project.0, &body);
+        let device = Lean4Device::with_lake_and_timeout(
+            &project.0,
+            lake,
+            Duration::from_millis(40),
+        )
+        .expect("valid device");
+
+        assert!(matches!(
+            device.verify_file(&source),
+            Err(VerificationError::TimedOut { .. })
+        ));
+        thread::sleep(Duration::from_millis(350));
+        assert!(!marker.exists(), "a descendant survived the timed-out verification");
     }
 
     #[cfg(unix)]
