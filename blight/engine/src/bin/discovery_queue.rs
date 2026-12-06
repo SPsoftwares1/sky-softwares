@@ -130,13 +130,10 @@ fn validate(queue: &Queue) -> Result<(), String> {
         for role in &prospect.decision_maker.role_targets {
             nonempty(role, "decision-maker role target")?;
         }
-        match &prospect.decision_maker.named_contact {
-            Some(person) => {
-                nonempty(&person.name, "named contact name")?;
-                nonempty(&person.title, "named contact title")?;
-                https(&person.source_url, "named contact source_url")?;
-            }
-            None => {}
+        if let Some(person) = &prospect.decision_maker.named_contact {
+            nonempty(&person.name, "named contact name")?;
+            nonempty(&person.title, "named contact title")?;
+            https(&person.source_url, "named contact source_url")?;
         }
         if let Some(url) = &prospect.decision_maker.leadership_source_url {
             https(url, "leadership_source_url")?;
