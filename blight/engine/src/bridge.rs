@@ -1,6 +1,4 @@
-use crate::{
-    ApplicationStatus, CommercialStage, EvidenceLevel, Opportunity, OpportunityKind,
-};
+use crate::{ApplicationStatus, CommercialStage, EvidenceLevel, Opportunity, OpportunityKind};
 use serde::Serialize;
 use std::convert::TryFrom;
 
