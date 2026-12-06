@@ -19,6 +19,17 @@ extern "C" {
     fn dk_formal_action_gate(current: u32, next: u32, proof_verified: u8, safety_checked: u8) -> i32;
 }
 
+/// Phase discriminants shared with DreadFormal.Phase and the Zig C ABI.
+#[repr(u32)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActionPhase {
+    Idle = 0,
+    Proposed = 1,
+    Verified = 2,
+    Executed = 3,
+    Rejected = 4,
+}
+
 #[cfg(feature = "zig-ffi")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActionGateError {
@@ -37,14 +48,14 @@ pub enum ActionGateError {
 /// authenticate these two claims.
 #[cfg(feature = "zig-ffi")]
 pub unsafe fn check_action_transition(
-    current: u32,
-    next: u32,
+    current: ActionPhase,
+    next: ActionPhase,
     proof_verified: bool,
     safety_checked: bool,
 ) -> Result<(), ActionGateError> {
     // SAFETY: scalar arguments match the exported Zig C ABI; no pointers cross the boundary.
     let status = unsafe {
-        dk_formal_action_gate(current, next, u8::from(proof_verified), u8::from(safety_checked))
+        dk_formal_action_gate(current as u32, next as u32, u8::from(proof_verified), u8::from(safety_checked))
     };
     match status {
         0 => Ok(()),
@@ -456,21 +467,67 @@ mod tests {
     #[test]
     fn zig_gate_rejects_unverified_or_unsafe_transitions() {
         assert_eq!(
-            unsafe { check_action_transition(1, 2, true, false) },
+            unsafe { check_action_transition(ActionPhase::Proposed, ActionPhase::Verified, true, false) },
             Err(ActionGateError::VerificationGateDenied)
         );
         assert_eq!(
-            unsafe { check_action_transition(1, 2, true, true) },
+            unsafe { check_action_transition(ActionPhase::Proposed, ActionPhase::Verified, true, true) },
             Ok(())
         );
         assert_eq!(
-            unsafe { check_action_transition(2, 3, false, true) },
+            unsafe { check_action_transition(ActionPhase::Verified, ActionPhase::Executed, false, true) },
             Err(ActionGateError::VerificationGateDenied)
         );
         assert_eq!(
-            unsafe { check_action_transition(3, 1, true, true) },
+            unsafe { check_action_transition(ActionPhase::Executed, ActionPhase::Proposed, true, true) },
             Err(ActionGateError::IllegalTransition)
         );
+    }
+
+    #[cfg(feature = "zig-ffi")]
+    #[test]
+    fn zig_gate_matches_reference_for_every_phase_and_gate_combination() {
+        use ActionPhase::*;
+        let phases = [Idle, Proposed, Verified, Executed, Rejected];
+        for current in phases {
+            for next in phases {
+                for proof_verified in [false, true] {
+                    for safety_checked in [false, true] {
+                        let allowed = match (current, next) {
+                            (Idle, Proposed) | (Proposed, Rejected) => true,
+                            (Proposed, Verified) | (Verified, Executed) => {
+                                proof_verified && safety_checked
+                            }
+                            _ => false,
+                        };
+                        let result = unsafe {
+                            check_action_transition(
+                                current,
+                                next,
+                                proof_verified,
+                                safety_checked,
+                            )
+                        };
+                        assert_eq!(
+                            result.is_ok(),
+                            allowed,
+                            "transition {current:?} -> {next:?}, proof={proof_verified}, safety={safety_checked}"
+                        );
+                        if !allowed {
+                            let expected = match (current, next) {
+                                (Proposed, Verified) | (Verified, Executed)
+                                    if !proof_verified || !safety_checked =>
+                                {
+                                    ActionGateError::VerificationGateDenied
+                                }
+                                _ => ActionGateError::IllegalTransition,
+                            };
+                            assert_eq!(result, Err(expected));
+                        }
+                    }
+                }
+            }
+        }
     }
 
     #[test]
