@@ -5,6 +5,8 @@
 //! gates, and an append-only hash-chained journal. It never grants a planner
 //! direct access to the host operating system.
 
+pub mod ollama;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};

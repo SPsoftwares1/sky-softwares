@@ -1,35 +1,47 @@
 # Necropolis Agent Runtime
 
-Necropolis is the governed execution core for Death Knight agents. It separates model planning from tool execution:
+Necropolis separates model planning from governed tool execution. A Planner proposes typed decisions; the runtime enforces the tool allowlist, approval gates, byte limits, step budget, and journal policy.
 
-- A Planner proposes one typed decision at a time.
-- The runtime checks the tool allowlist, input/output byte limits, and approval gates.
-- Registered Tool implementations execute capabilities; planners never receive host access.
-- A JSONL journal records decisions and tool outcomes in a SHA-256 hash chain.
-- Journal loading verifies sequence, previous-hash linkage, and every event hash before use.
+## Ollama / Qwen
 
-## Current contract
+The crate includes a synchronous Ollama `/api/chat` adapter implementing `Planner`.
+Defaults: `http://127.0.0.1:11434`, model `qwen2.5:7b`.
 
-The crate is synchronous and provider-neutral. It does not embed an LLM client,
-spawn shell commands, browse the network, or autonomously grant approvals.
-A provider adapter should implement Planner; integrations should register narrow
-Tool implementations with explicit schemas and policy names.
+    ollama pull qwen2.5:7b
 
-Approval is fail-closed: tools listed in approval_required_tools cannot execute
-unless their exact tool name is present in the caller-supplied approved set.
-The runtime returns ApprovalRequired without calling the tool.
+Example:
 
-## Verify a journal
+```rust
+use dk_agent_runtime::{ollama::{OllamaConfig, OllamaPlanner}, Mission, Planner};
+
+let mut planner = OllamaPlanner::new(OllamaConfig::default())?;
+let mission = Mission {
+    id: "inspect-001".into(),
+    objective: "Inspect the requested system state".into(),
+};
+let decision = planner.decide(&mission, &[])?;
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
+
+The adapter requests non-streaming JSON mode at temperature zero, applies bounded
+request/response bodies and connect/overall timeouts, and rejects malformed or
+unsupported decisions. The default endpoint is loopback; remote endpoints require
+explicit caller configuration.
+
+## Safety boundary
+
+Model output is a proposal only. A returned `CallTool` is still checked by the
+runtime's explicit allowlist, approval-required set, input/output limits, and step
+budget. Model output cannot grant approval or execute tools. The adapter adds no
+shell, browser, or MCP access.
+
+## Verify and test
 
     cargo run -p dk-agent-runtime --bin dk-agent -- verify ./artifacts/agent-events.jsonl
-
-## Test
-
     cargo test -p dk-agent-runtime
     cargo clippy -p dk-agent-runtime --all-targets -- -D warnings
     cargo fmt --all -- --check
 
-The journal detects modification, deletion, insertion, and reordering relative to
-the retained chain. It is not a signed or remotely anchored ledger: an attacker
-who can rewrite the entire file can recompute the chain. Graveglass integration
-must add external anchoring and access controls before treating it as tamper-proof.
+The JSONL journal is hash-chained but not signed or externally anchored; an attacker
+able to rewrite the entire file can recompute the chain. Graveglass needs external
+anchoring and access controls before treating it as tamper-proof.

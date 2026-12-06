@@ -16,6 +16,8 @@ jobs:
         run: cargo test --workspace
       - name: Test Necropolis agent runtime
         run: cargo test -p dk-agent-runtime
+      - name: Test Necropolis Ollama adapter
+        run: cargo test -p dk-agent-runtime ollama::tests
       - name: Lint Necropolis agent runtime
         run: cargo clippy -p dk-agent-runtime --all-targets -- -D warnings
       - name: Run Rust benchmark smoke test

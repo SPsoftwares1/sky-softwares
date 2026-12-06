@@ -6,6 +6,7 @@ description = "Necropolis governed agent execution runtime for Death Knight"
 license = "MIT"
 
 [dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
