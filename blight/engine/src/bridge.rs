@@ -71,7 +71,7 @@ impl TryFrom<&Opportunity> for VerifiedEmploymentPacket {
         let (record_id, job) = match &entry.kind {
             OpportunityKind::Employment(job) => (&entry.id, job),
             OpportunityKind::Commercial(deal) => {
-                let domain = match deal.commercial_stage {
+                let domain = match &deal.commercial_stage {
                     CommercialStage::Prospect
                     | CommercialStage::Discovery
                     | CommercialStage::ClosedLost => "COMMERCIAL_PROSPECT",
