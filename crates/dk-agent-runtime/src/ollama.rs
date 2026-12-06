@@ -57,6 +57,7 @@ impl OllamaPlanner {
         endpoint.set_path(&format!("{}/api/chat", endpoint.path().trim_end_matches('/')));
         let client = Client::builder()
             .connect_timeout(Duration::from_secs(5).min(config.timeout))
+            .redirect(reqwest::redirect::Policy::none())
             .timeout(config.timeout)
             .build().map_err(|e| format!("cannot initialize Ollama client: {e}"))?;
         Ok(Self {
@@ -122,7 +123,7 @@ struct ChatResponse { message: ResponseMessage }
 #[derive(Deserialize)]
 struct ResponseMessage { content: String }
 
-fn read_response(mut response: Response, limit: usize) -> Result<ChatResponse, String> {
+fn read_response(response: Response, limit: usize) -> Result<ChatResponse, String> {
     let status = response.status();
     if !status.is_success() {
         return Err(format!("Ollama returned HTTP status {}", status.as_u16()));
