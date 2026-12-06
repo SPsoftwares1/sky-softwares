@@ -234,6 +234,64 @@ mod tests {
         fs::remove_file(outside).expect("remove outside source");
     }
 
+    #[cfg(unix)]
+    fn fake_lake(project: &Path, script_body: &str) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let path = project.join("fake-lake");
+        fs::write(&path, format!("#!/bin/sh\n{script_body}\n")).expect("write fake Lake");
+        let mut permissions = fs::metadata(&path).expect("fake Lake metadata").permissions();
+        permissions.set_mode(0o755);
+        fs::set_permissions(&path, permissions).expect("make fake Lake executable");
+        path
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn successful_kernel_invocation_returns_digest_bound_receipt() {
+        let project = TempProject::new();
+        let source = project.0.join("Candidate.lean");
+        let contents = "theorem candidate : True := by trivial\n";
+        fs::write(&source, contents).expect("write source");
+        let lake = fake_lake(&project.0, "printf 'kernel accepted\\n'");
+        let device = Lean4Device::with_lake(&project.0, lake).expect("valid device");
+
+        let report = device.verify_file(&source).expect("successful Lean invocation");
+        assert_eq!(report.status, VerificationStatus::KernelAccepted);
+        assert_eq!(report.source_sha256, format!("{:x}", Sha256::digest(contents.as_bytes())));
+        assert_eq!(report.lean_toolchain, "leanprover/lean4:v4.19.0");
+        assert!(report.stdout.contains("kernel accepted"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_source_mutation_during_kernel_invocation() {
+        let project = TempProject::new();
+        let source = project.0.join("Candidate.lean");
+        fs::write(&source, "theorem candidate : True := by trivial\\n").expect("write source");
+        let lake = fake_lake(&project.0, "printf 'theorem mutated : True := by trivial\\n' > \"$3\"");
+        let device = Lean4Device::with_lake(&project.0, lake).expect("valid device");
+
+        assert!(matches!(
+            device.verify_file(&source),
+            Err(VerificationError::SourceChangedDuringVerification(_))
+        ));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn preserves_nonzero_kernel_exit_as_rejection() {
+        let project = TempProject::new();
+        let source = project.0.join("Candidate.lean");
+        fs::write(&source, "theorem candidate : True := by trivial\\n").expect("write source");
+        let lake = fake_lake(&project.0, "printf 'rejected\\n' >&2; exit 7");
+        let device = Lean4Device::with_lake(&project.0, lake).expect("valid device");
+
+        assert!(matches!(
+            device.verify_file(&source),
+            Err(VerificationError::LeanRejected { status: Some(7), .. })
+        ));
+    }
+
     #[test]
     fn requires_a_real_lean_project() {
         let project = TempProject::new();
