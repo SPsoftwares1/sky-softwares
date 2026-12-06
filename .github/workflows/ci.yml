@@ -37,6 +37,10 @@ jobs:
         run: |
           mkdir -p target/native
           zig build-lib engines/zig/src/lib.zig -O ReleaseFast -static -femit-bin=target/native/libdk_zig_engine.a
+      - name: Test Rust Lean actuator to Zig action-gate FFI
+        env:
+          RUSTFLAGS: -L native=${{ github.workspace }}/target/native
+        run: cargo test -p dread-formal-verification --features zig-ffi
       - name: Test Rust to Zig FFI parity
         env:
           RUSTFLAGS: -L native=${{ github.workspace }}/target/native
