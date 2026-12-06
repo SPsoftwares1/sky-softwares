@@ -87,6 +87,17 @@ fn parse_inputs(args: &[String]) -> Result<Inputs, String> {
         if name.is_empty() {
             return Err("empty option name".into());
         }
+        if ![
+            "technicians",
+            "incidents-per-technician-week",
+            "minutes-saved-per-incident",
+            "loaded-hourly-cost-usd",
+            "monthly-service-fee-usd",
+        ]
+        .contains(&name)
+        {
+            return Err(format!("unknown option: {flag}"));
+        }
         let value = iter.next().ok_or_else(|| format!("missing value for {flag}"))?;
         if values.insert(name, value.as_str()).is_some() {
             return Err(format!("duplicate option: {flag}"));
