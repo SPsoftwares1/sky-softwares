@@ -12,6 +12,8 @@ module is untrusted until Lean accepts its declarations. A zero exit status from
 not as proof that arbitrary external code conforms to the theorem. Each receipt
 includes the source SHA-256 and pinned Lean toolchain string. The source digest
 is checked again after Lean exits to detect concurrent source modification.
+Lean and all Mathlib transitive dependencies are pinned by `lean-toolchain`
+and `lake-manifest.json`; CI never runs `lake update`.
 Diagnostic text is never parsed to infer success.
 
 The initial formal model specifies the Dread action lifecycle:
@@ -42,8 +44,11 @@ prints the source digest; it never labels an arbitrary Lean file `FORMALLY VERIF
 From the repository root:
 - cargo test --manifest-path organs/formal-verification/Cargo.toml
 - cargo clippy --manifest-path organs/formal-verification/Cargo.toml --all-targets -- -D warnings
-- cd organs/formal-verification && lake update && lake exe cache get && lake build
+- cd organs/formal-verification && lake exe cache get && lake build
 - lake env lean DreadFormal.lean
+
+To intentionally upgrade Lean or Mathlib, update `lean-toolchain` and
+`lake-manifest.json` together, then rerun the full Lean kernel and axiom audit.
 
 ## Zig runtime gate
 
