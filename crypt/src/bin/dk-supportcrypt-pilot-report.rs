@@ -1,6 +1,10 @@
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, env, fs, process::ExitCode};
 
+const MAX_DATASET_BYTES: u64 = 1_048_576;
+const MAX_CASES: usize = 10_000;
+const MAX_CASE_ID_BYTES: usize = 64;
+
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 enum InputClassification {
@@ -59,10 +63,20 @@ impl PilotDataset {
         if self.cases.is_empty() {
             return Err("pilot dataset must contain at least one case".into());
         }
+        if self.cases.len() > MAX_CASES {
+            return Err(format!("pilot dataset exceeds the {MAX_CASES}-case limit"));
+        }
         let mut ids = BTreeSet::new();
         for case in &self.cases {
-            if case.case_id.trim().is_empty() {
-                return Err("case_id cannot be empty".into());
+            if case.case_id.is_empty()
+                || case.case_id.len() > MAX_CASE_ID_BYTES
+                || !case.case_id.bytes().all(|byte| {
+                    byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.')
+                })
+            {
+                return Err(format!(
+                    "case_id must be 1–{MAX_CASE_ID_BYTES} ASCII letters, digits, '.', '_' or '-'"
+                ));
             }
             if !ids.insert(case.case_id.as_str()) {
                 return Err(format!("duplicate case_id: {}", case.case_id));
@@ -180,6 +194,13 @@ fn run(args: &[String]) -> Result<(), String> {
     if args.len() != 1 {
         return Err("usage: dk-supportcrypt-pilot-report <measurements.json>".into());
     }
+    let metadata = fs::metadata(&args[0])
+        .map_err(|error| format!("cannot inspect {}: {error}", args[0]))?;
+    if metadata.len() > MAX_DATASET_BYTES {
+        return Err(format!(
+            "pilot dataset exceeds the {MAX_DATASET_BYTES}-byte input limit"
+        ));
+    }
     let raw = fs::read_to_string(&args[0])
         .map_err(|error| format!("cannot read {}: {error}", args[0]))?;
     let dataset: PilotDataset =
@@ -285,6 +306,13 @@ mod tests {
         let mut data = dataset();
         data.schema_version = 2;
         assert!(data.validate().unwrap_err().contains("schema_version"));
+    }
+
+    #[test]
+    fn rejects_free_form_case_ids_that_could_contain_personal_data() {
+        let mut data = dataset();
+        data.cases[0].case_id = "operator@example.com".into();
+        assert!(data.validate().unwrap_err().contains("case_id must be"));
     }
 
     #[test]
