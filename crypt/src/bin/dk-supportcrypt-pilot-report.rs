@@ -162,7 +162,7 @@ fn median(values: &mut [f64]) -> f64 {
     }
 }
 
-fn sum_counts(values: impl Iterator<Item = u32>) -> Result<u64, String> {
+fn sum_counts(mut values: impl Iterator<Item = u32>) -> Result<u64, String> {
     values.try_fold(0_u64, |total, value| {
         total
             .checked_add(u64::from(value))
