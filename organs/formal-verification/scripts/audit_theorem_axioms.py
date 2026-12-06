@@ -15,7 +15,7 @@ THEOREMS = (
     "DreadFormal.verification_requires_both_gates",
 )
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
-AXIOM_LIST = re.compile(r"depends on axioms:\\s*\\[([^\\]]*)\\]")
+AXIOM_LIST = re.compile(r"depends on axioms:\s*\[([^\]]*)\]")
 
 
 def audit() -> int:
