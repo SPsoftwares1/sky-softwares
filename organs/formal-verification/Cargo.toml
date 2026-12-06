@@ -12,3 +12,7 @@ path = "src/lib.rs"
 [[bin]]
 name = "lean4-verify"
 path = "src/main.rs"
+
+[features]
+default = []
+zig-ffi = []
