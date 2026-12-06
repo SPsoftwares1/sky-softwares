@@ -452,6 +452,27 @@ mod tests {
         ));
     }
 
+    #[cfg(feature = "zig-ffi")]
+    #[test]
+    fn zig_gate_rejects_unverified_or_unsafe_transitions() {
+        assert_eq!(
+            unsafe { check_action_transition(1, 2, true, false) },
+            Err(ActionGateError::VerificationGateDenied)
+        );
+        assert_eq!(
+            unsafe { check_action_transition(1, 2, true, true) },
+            Ok(())
+        );
+        assert_eq!(
+            unsafe { check_action_transition(2, 3, false, true) },
+            Err(ActionGateError::VerificationGateDenied)
+        );
+        assert_eq!(
+            unsafe { check_action_transition(3, 1, true, true) },
+            Err(ActionGateError::IllegalTransition)
+        );
+    }
+
     #[test]
     fn requires_a_real_lean_project() {
         let project = TempProject::new();
