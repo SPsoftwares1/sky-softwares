@@ -107,6 +107,9 @@ impl PilotDataset {
                 (case.baseline_minutes - case.assisted_minutes) / case.baseline_minutes * 100.0
             })
             .collect::<Vec<_>>();
+        if reduction.iter().any(|value| !value.is_finite()) {
+            return Err("derived time-reduction percentage exceeds the supported numeric range".into());
+        }
         let median_baseline = median(&mut baseline);
         let median_assisted = median(&mut assisted);
         let median_saved = median(&mut saved);
@@ -280,5 +283,16 @@ mod tests {
         let mut data = dataset();
         data.schema_version = 2;
         assert!(data.validate().unwrap_err().contains("schema_version"));
+    }
+
+    #[test]
+    fn rejects_overflow_in_derived_reduction_metrics() {
+        let mut data = dataset();
+        data.cases[0].baseline_minutes = f64::MIN_POSITIVE;
+        data.cases[0].assisted_minutes = f64::MAX;
+        assert!(data
+            .report()
+            .unwrap_err()
+            .contains("derived time-reduction percentage"));
     }
 }
