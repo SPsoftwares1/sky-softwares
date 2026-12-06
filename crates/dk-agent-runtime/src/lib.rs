@@ -17,6 +17,7 @@ use std::{
 };
 
 const MAX_JOURNAL_LINE_BYTES: u64 = 1_048_576;
+const MAX_JOURNAL_BYTES: u64 = 67_108_864;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Mission {
@@ -215,6 +216,10 @@ impl Journal {
             }
             Err(error) => return Err(RuntimeError::Journal(error.to_string())),
         };
+        let size = file.metadata().map_err(|e| RuntimeError::Journal(e.to_string()))?.len();
+        if size > MAX_JOURNAL_BYTES {
+            return Err(RuntimeError::Journal(format!("journal exceeds {MAX_JOURNAL_BYTES} bytes")));
+        }
         let mut records = Vec::new();
         for (index, line) in BufReader::new(file).lines().enumerate() {
             let line = line.map_err(|e| RuntimeError::Journal(e.to_string()))?;
