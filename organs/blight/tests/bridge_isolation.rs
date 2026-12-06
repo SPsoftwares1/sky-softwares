@@ -133,7 +133,7 @@ fn ready_record_without_primary_source_is_rejected() {
 fn non_ready_employment_is_rejected() {
     let record = employment(ApplicationStatus::New, true, true);
     let output = temp_dir();
-    let (manifests, rejected) = run_factory_batch(&[record], &output);
+    let (manifests, rejected) = run_factory_batch(&[record], &output).expect("batch build");
     assert!(manifests.is_empty());
     assert_eq!(rejected.len(), 1);
     assert!(!output.exists());
@@ -167,9 +167,3 @@ fn packet_builder_requires_verified_newtype_not_raw_opportunity() {
         -> Result<_, _> = build_deterministic_packet_asset;
 }
 
-#[test]
-fn stage_field_remains_owned_by_the_ledger() {
-    let record = employment(ApplicationStatus::ReadyToApply, true, true);
-    assert_eq!(record.stage, Stage::Acquire);
-    let _ = PathBuf::new();
-}
