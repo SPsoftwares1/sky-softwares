@@ -136,8 +136,9 @@ jobs:
           AXIOM_AUDIT_ALLOW: propext,Classical.choice,Quot.sound,lcProof,lcUnreachable
         with:
           use-mathlib-cache: true
-          axiom-audit: true
-          axiom-audit-root: DreadFormal
+          # The action's module-wide audit includes generated compiler declarations.
+          # The dedicated script below audits the actual security theorem proof terms.
+          axiom-audit: false
           build: true
           lake-package-directory: organs/formal-verification
       - name: Audit theorem axiom dependencies
