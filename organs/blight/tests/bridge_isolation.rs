@@ -3,7 +3,11 @@ use blight_engine::{
     ApplicationStatus, CommercialOpportunity, CommercialStage, EmploymentOpportunity,
     EmploymentType, Evidence, EvidenceLevel, NewOpportunity, Opportunity, OpportunityKind,
 };
-use std::{env, fs, path::PathBuf, time::{SystemTime, UNIX_EPOCH}};
+use std::{
+    env, fs,
+    path::PathBuf,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 fn temp_dir() -> PathBuf {
     let nonce = SystemTime::now()
@@ -96,20 +100,28 @@ fn commercial_domains_never_reach_the_asset_builder() {
 
 #[test]
 fn legacy_json_missing_evidence_flags_is_rejected() {
-    let mut legacy = serde_json::to_value(employment(
-        ApplicationStatus::ReadyToApply,
-        true,
-        true,
-    ))
-    .expect("serialize employment");
+    let mut legacy = serde_json::to_value(employment(ApplicationStatus::ReadyToApply, true, true))
+        .expect("serialize employment");
     let details = legacy
         .get_mut("kind")
         .and_then(|kind| kind.get_mut("details"))
         .expect("employment details");
-    details.as_object_mut().expect("details object").remove("remote_us_eligibility_verified");
-    details.as_object_mut().expect("details object").remove("employer_source_verified");
-    details.as_object_mut().expect("details object").remove("compensation_verified");
-    details.as_object_mut().expect("details object").remove("experience_requirement_verified");
+    details
+        .as_object_mut()
+        .expect("details object")
+        .remove("remote_us_eligibility_verified");
+    details
+        .as_object_mut()
+        .expect("details object")
+        .remove("employer_source_verified");
+    details
+        .as_object_mut()
+        .expect("details object")
+        .remove("compensation_verified");
+    details
+        .as_object_mut()
+        .expect("details object")
+        .remove("experience_requirement_verified");
 
     let parsed: Opportunity = serde_json::from_value(legacy).expect("legacy record defaults flags");
     let output = temp_dir();
@@ -154,16 +166,19 @@ fn verified_employment_builds_deterministic_local_packet_without_submission() {
     assert_eq!(packet["pay_range"]["max_usd"], 65_000);
     assert!(packet.get("measured_revenue_cents").is_none());
 
-    let (again, rejected_again) = run_factory_batch(&[record], &output).expect("repeat batch build");
+    let (again, rejected_again) =
+        run_factory_batch(&[record], &output).expect("repeat batch build");
     assert!(rejected_again.is_empty());
-    let second = fs::read(&again[0].output_bundle_path).expect("packet overwritten deterministically");
+    let second =
+        fs::read(&again[0].output_bundle_path).expect("packet overwritten deterministically");
     assert_eq!(first, second);
     let _ = fs::remove_dir_all(output);
 }
 
 #[test]
 fn packet_builder_requires_verified_newtype_not_raw_opportunity() {
-    let _builder: fn(&blight_engine::bridge::VerifiedEmploymentPacket, &std::path::Path)
-        -> Result<_, _> = build_deterministic_packet_asset;
+    let _builder: fn(
+        &blight_engine::bridge::VerifiedEmploymentPacket,
+        &std::path::Path,
+    ) -> Result<_, _> = build_deterministic_packet_asset;
 }
-
