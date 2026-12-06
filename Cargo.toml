@@ -5,4 +5,5 @@ members = [
     "crates/dk-core",
     "crates/dk-symbolic",
     "crypt",
+    "organs/formal-verification",
 ]
