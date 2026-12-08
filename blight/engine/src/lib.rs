@@ -180,11 +180,20 @@ impl NewOpportunity {
                 require_text("buyer", &deal.buyer)?;
                 require_text("problem", &deal.problem)?;
                 require_text("proposed_solution", &deal.proposed_solution)?;
-                if deal.commercial_stage != CommercialStage::RevenueRecognized
-                    && deal.measured_revenue_cents != 0
-                {
+                let revenue_required = matches!(
+                    deal.commercial_stage,
+                    CommercialStage::PilotPaid
+                        | CommercialStage::Customer
+                        | CommercialStage::RevenueRecognized
+                );
+                if revenue_required && deal.measured_revenue_cents == 0 {
                     return Err(LedgerError::Invalid(
-                        "revenue may be recorded only at REVENUE_RECOGNIZED stage".into(),
+                        "paid pilots, paying customers, and recognized revenue require a positive measured amount".into(),
+                    ));
+                }
+                if !revenue_required && deal.measured_revenue_cents != 0 {
+                    return Err(LedgerError::Invalid(
+                        "revenue cannot be recorded for prospects, discovery, proposed pilots, or closed-lost opportunities".into(),
                     ));
                 }
             }
@@ -494,6 +503,37 @@ mod tests {
             deal.measured_revenue_cents = 50_000;
         }
         assert!(item.validate().is_err());
+    }
+
+    #[test]
+    fn commercial_paid_stages_require_measured_revenue() {
+        let mut item = sample();
+        item.kind = OpportunityKind::Commercial(CommercialOpportunity {
+            buyer: "Independent MSP".into(),
+            problem: "Evidence collection delays incident triage".into(),
+            proposed_solution: "Local evidence-backed triage reports".into(),
+            commercial_stage: CommercialStage::PilotPaid,
+            pricing_hypothesis: Some("Fixed-scope pilot".into()),
+            measured_revenue_cents: 0,
+        });
+        assert!(item.validate().is_err());
+
+        if let OpportunityKind::Commercial(ref mut deal) = item.kind {
+            deal.measured_revenue_cents = 25_000;
+        }
+        assert!(item.validate().is_ok());
+
+        for stage in [CommercialStage::Customer, CommercialStage::RevenueRecognized] {
+            if let OpportunityKind::Commercial(ref mut deal) = item.kind {
+                deal.commercial_stage = stage;
+                deal.measured_revenue_cents = 0;
+            }
+            assert!(item.validate().is_err());
+            if let OpportunityKind::Commercial(ref mut deal) = item.kind {
+                deal.measured_revenue_cents = 25_000;
+            }
+            assert!(item.validate().is_ok());
+        }
     }
 
     #[test]
