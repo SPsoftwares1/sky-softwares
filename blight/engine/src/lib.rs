@@ -275,16 +275,37 @@ fn stable_id(url: &str) -> String {
 }
 
 fn canonical_url(url: &str) -> String {
-    let (scheme, rest) = url.split_once("://").expect("validated URL");
-    let host_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-    let (host, suffix) = rest.split_at(host_end);
-    let mut normalized = format!("{}://{}{}", scheme.to_ascii_lowercase(), host.to_ascii_lowercase(), suffix);
-    if !normalized.contains('?') && !normalized.contains('#') {
-        while normalized.ends_with('/') && normalized.len() > format!("{}://{}", scheme, host).len() {
-            normalized.pop();
-        }
+    let without_fragment = url.split('#').next().expect("split always has a first item");
+    let (scheme, rest) = without_fragment.split_once("://").expect("validated URL");
+    let authority_end = rest.find(['/', '?']).unwrap_or(rest.len());
+    let (authority, suffix) = rest.split_at(authority_end);
+    let scheme = scheme.to_ascii_lowercase();
+    let mut authority = authority.to_ascii_lowercase();
+    if scheme == "https" && authority.ends_with(":443") {
+        authority.truncate(authority.len() - 4);
     }
-    normalized
+
+    let (path, query) = suffix.split_once('?').unwrap_or((suffix, ""));
+    let path = if path.is_empty() { "/" } else { path };
+    let path = if path.len() > 1 { path.trim_end_matches('/') } else { path };
+
+    let mut parameters: Vec<&str> = query
+        .split('&')
+        .filter(|parameter| !parameter.is_empty())
+        .filter(|parameter| {
+            let key = parameter.split('=').next().unwrap_or_default().to_ascii_lowercase();
+            !key.starts_with("utm_")
+                && !matches!(key.as_str(), "gclid" | "dclid" | "fbclid" | "msclkid" | "mc_cid" | "mc_eid")
+        })
+        .collect();
+    parameters.sort_unstable();
+
+    let mut canonical = format!("{scheme}://{authority}{path}");
+    if !parameters.is_empty() {
+        canonical.push('?');
+        canonical.push_str(&parameters.join("&"));
+    }
+    canonical
 }
 
 struct LedgerLock { path: PathBuf }
@@ -428,6 +449,17 @@ mod tests {
         let second = second_input.into_opportunity().unwrap();
         assert_eq!(first.id, second.id);
         assert_eq!(first.stage, Stage::Acquire);
+    }
+
+    #[test]
+    fn canonical_url_deduplicates_tracking_variants_without_losing_functional_query() {
+        let first = "HTTPS://Jobs.Example.com:443/roles/systems/?utm_source=newsletter&team=platform&gclid=abc#apply";
+        let second = "https://jobs.example.com/roles/systems?team=platform&utm_campaign=december";
+        assert_eq!(stable_id(first), stable_id(second));
+        assert_ne!(
+            stable_id("https://jobs.example.com/roles/systems?team=platform"),
+            stable_id("https://jobs.example.com/roles/systems?team=security")
+        );
     }
 
     #[test]
