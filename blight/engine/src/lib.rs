@@ -400,7 +400,7 @@ impl Ledger {
         let mut encoded = Vec::new();
         for item in &acquired {
             serde_json::to_writer(&mut encoded, item)?;
-            encoded.push(b'\\n');
+            encoded.push(b'\n');
         }
         let mut file = OpenOptions::new().create(true).append(true).open(&self.path)?;
         file.write_all(&encoded)?;
