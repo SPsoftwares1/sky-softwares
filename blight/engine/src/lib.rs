@@ -371,6 +371,43 @@ impl Ledger {
         self.append_locked(&item)
     }
 
+    /// Acquires a batch atomically with respect to validation and duplicate checks.
+    /// Employment and commercial payloads remain distinct in the persisted enum.
+    pub fn acquire_batch(&self, candidates: Vec<NewOpportunity>) -> Result<Vec<Opportunity>, LedgerError> {
+        self.ensure_parent()?;
+        let _lock = LedgerLock::acquire(&self.path)?;
+
+        let mut acquired = Vec::with_capacity(candidates.len());
+        let mut batch_ids = std::collections::BTreeSet::new();
+        for candidate in candidates {
+            let opportunity = candidate.into_opportunity()?;
+            if !batch_ids.insert(opportunity.id.clone()) {
+                return Err(LedgerError::Duplicate(opportunity.id));
+            }
+            acquired.push(opportunity);
+        }
+
+        let existing_ids: std::collections::BTreeSet<String> =
+            self.read_all()?.into_iter().map(|item| item.id).collect();
+        if let Some(duplicate) = acquired.iter().find(|item| existing_ids.contains(&item.id)) {
+            return Err(LedgerError::Duplicate(duplicate.id.clone()));
+        }
+
+        if acquired.is_empty() {
+            return Ok(acquired);
+        }
+
+        let mut encoded = Vec::new();
+        for item in &acquired {
+            serde_json::to_writer(&mut encoded, item)?;
+            encoded.push(b'\n');
+        }
+        let mut file = OpenOptions::new().create(true).append(true).open(&self.path)?;
+        file.write_all(&encoded)?;
+        file.sync_data()?;
+        Ok(acquired)
+    }
+
     pub fn advance(&self, id: &str, target: Stage) -> Result<Opportunity, LedgerError> {
         self.ensure_parent()?;
         let _lock = LedgerLock::acquire(&self.path)?;
@@ -470,6 +507,23 @@ mod tests {
         let mut item = sample();
         item.evidence.clear();
         assert!(item.validate().is_err());
+    }
+
+    #[test]
+    fn acquire_batch_rejects_duplicates_without_persisting_partial_batch() {
+        let path = temp_ledger();
+        let ledger = Ledger::new(&path);
+        let first = sample();
+        let duplicate = sample();
+        let error = ledger.acquire_batch(vec![first, duplicate]).unwrap_err();
+        assert!(matches!(error, LedgerError::Duplicate(_)));
+        assert!(ledger.list().unwrap().is_empty());
+
+        let acquired = ledger.acquire_batch(vec![sample()]).unwrap();
+        assert_eq!(acquired.len(), 1);
+        assert_eq!(acquired[0].stage, Stage::Acquire);
+        assert_eq!(ledger.list().unwrap().len(), 1);
+        let _ = fs::remove_file(&path);
     }
 
     #[test]
