@@ -214,4 +214,80 @@ mod tests {
         let result = defect_order(3, 0, 2, |x| x * x - 1).unwrap();
         assert_eq!(result, Some(3));
     }
+
+    #[test]
+    fn p_adic_distance_obeys_symmetry_and_ultrametric_inequality() {
+        for prime in [2_u64, 3, 5] {
+            for a in 0_u64..32 {
+                for b in 0_u64..32 {
+                    assert_eq!(distance(a, b, prime), distance(b, a, prime));
+                    for c in 0_u64..32 {
+                        let ab = distance(a, b, prime).unwrap();
+                        let bc = distance(b, c, prime).unwrap();
+                        let ac = distance(a, c, prime).unwrap();
+                        assert!(
+                            ac <= ab.max(bc) + f64::EPSILON,
+                            "ultrametric violation: p={prime}, a={a}, b={b}, c={c}, d_ac={ac}, d_ab={ab}, d_bc={bc}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn defect_spectrum_conserves_residue_mass_across_small_prime_powers() {
+        let polynomials: &[&[u64]] = &[
+            &[0],
+            &[1],
+            &[0, 0, 1],
+            &[1, 1],
+            &[3, 2, 1],
+        ];
+
+        for prime in [2_u64, 3, 5] {
+            for precision in 0_u32..=4 {
+                let mut modulus = 1_u64;
+                for _ in 0..precision {
+                    modulus *= prime;
+                }
+
+                for coefficients in polynomials {
+                    let actual = defect_spectrum(coefficients, prime, precision, modulus).unwrap();
+                    let mut expected = vec![0_u64; precision as usize + 1];
+
+                    for x in 0..modulus {
+                        let mut value = 0_u128;
+                        for &coefficient in coefficients.iter().rev() {
+                            value = (value * x as u128 + coefficient as u128)
+                                % modulus as u128;
+                        }
+
+                        let mut order = 0_u32;
+                        let mut residue = value;
+                        while order < precision && residue != 0 && residue % prime as u128 == 0 {
+                            residue /= prime as u128;
+                            order += 1;
+                        }
+                        if residue == 0 {
+                            order = precision;
+                        }
+                        expected[order as usize] += 1;
+                    }
+
+                    assert_eq!(
+                        actual,
+                        expected,
+                        "spectrum mismatch: p={prime}, precision={precision}, coefficients={coefficients:?}"
+                    );
+                    assert_eq!(
+                        actual.iter().sum::<u64>(),
+                        modulus,
+                        "spectrum must account for every residue: p={prime}, precision={precision}"
+                    );
+                }
+            }
+        }
+    }
+
 }
