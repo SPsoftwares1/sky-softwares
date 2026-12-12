@@ -240,7 +240,6 @@ fn validate_url(value: &str) -> Result<(), LedgerError> {
     };
     if !scheme.eq_ignore_ascii_case("https")
         || rest.is_empty()
-        || rest.contains(['@', '\\'])
         || rest.chars().any(char::is_whitespace)
         || rest.chars().any(char::is_control)
     {
@@ -248,7 +247,7 @@ fn validate_url(value: &str) -> Result<(), LedgerError> {
     }
 
     let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
-    if authority.is_empty() {
+    if authority.is_empty() || authority.contains(['@', '\\']) {
         return Err(invalid());
     }
 
@@ -553,6 +552,7 @@ mod tests {
             "https://jobs.example.com:8443/role",
             "https://[2001:db8::1]/role",
             "https://[2001:db8::1]:8443/role",
+            "https://jobs.example.com/users/name@example/role",
         ] {
             let mut item = sample();
             item.source_url = url.into();
