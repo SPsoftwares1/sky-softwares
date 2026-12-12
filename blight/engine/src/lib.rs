@@ -234,14 +234,70 @@ fn require_text(field: &str, value: &str) -> Result<(), LedgerError> {
 }
 
 fn validate_url(value: &str) -> Result<(), LedgerError> {
+    let invalid = || LedgerError::Invalid("source URLs must be valid absolute HTTPS URLs".into());
     let Some((scheme, rest)) = value.split_once("://") else {
-        return Err(LedgerError::Invalid("source URLs must be absolute HTTPS URLs".into()));
+        return Err(invalid());
     };
-    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
-    if !scheme.eq_ignore_ascii_case("https") || host.is_empty() || host.contains(char::is_whitespace) {
-        return Err(LedgerError::Invalid("source URLs must use HTTPS and contain a host".into()));
+    if !scheme.eq_ignore_ascii_case("https")
+        || rest.is_empty()
+        || rest.contains(['@', '\\\\'])
+        || rest.chars().any(char::is_whitespace)
+        || rest.chars().any(char::is_control)
+    {
+        return Err(invalid());
+    }
+
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    if authority.is_empty() {
+        return Err(invalid());
+    }
+
+    if let Some(address) = authority.strip_prefix('[') {
+        let (address, suffix) = address.split_once(']').ok_or_else(invalid)?;
+        address.parse::<std::net::Ipv6Addr>().map_err(|_| invalid())?;
+        if !suffix.is_empty() {
+            let port = suffix.strip_prefix(':').ok_or_else(invalid)?;
+            validate_port(port).map_err(|_| invalid())?;
+        }
+        return Ok(());
+    }
+
+    let (host, port) = match authority.split_once(':') {
+        Some((host, port)) => {
+            if port.contains(':') {
+                return Err(invalid());
+            }
+            (host, Some(port))
+        }
+        None => (authority, None),
+    };
+    if let Some(port) = port {
+        validate_port(port).map_err(|_| invalid())?;
+    }
+    if host.is_empty() || host.len() > 253 || !host.is_ascii() {
+        return Err(invalid());
+    }
+    for label in host.split('.') {
+        if label.is_empty()
+            || label.len() > 63
+            || label.starts_with('-')
+            || label.ends_with('-')
+            || !label.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        {
+            return Err(invalid());
+        }
     }
     Ok(())
+}
+
+fn validate_port(value: &str) -> Result<(), ()> {
+    if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(());
+    }
+    match value.parse::<u16>() {
+        Ok(0) | Err(_) => Err(()),
+        Ok(_) => Ok(()),
+    }
 }
 
 fn validate_date(value: &str) -> Result<(), LedgerError> {
@@ -470,6 +526,38 @@ mod tests {
         let mut item = sample();
         item.evidence.clear();
         assert!(item.validate().is_err());
+    }
+
+    #[test]
+    fn rejects_ambiguous_or_malformed_https_authorities() {
+        for url in [
+            "https://user@jobs.example.com/role",
+            "https://jobs.example.com:abc/role",
+            "https://jobs.example.com:0/role",
+            "https://jobs.example.com:65536/role",
+            "https://-invalid.example/role",
+            "https://jobs..example.com/role",
+            "https://jobs.example.com\\\\@attacker.example/role",
+            "https:///role",
+        ] {
+            let mut item = sample();
+            item.source_url = url.into();
+            assert!(item.validate().is_err(), "expected rejection: {url}");
+        }
+    }
+
+    #[test]
+    fn accepts_valid_dns_ports_and_bracketed_ipv6_authorities() {
+        for url in [
+            "https://jobs.example.com/role",
+            "https://jobs.example.com:8443/role",
+            "https://[2001:db8::1]/role",
+            "https://[2001:db8::1]:8443/role",
+        ] {
+            let mut item = sample();
+            item.source_url = url.into();
+            assert!(item.validate().is_ok(), "expected acceptance: {url}");
+        }
     }
 
     #[test]
