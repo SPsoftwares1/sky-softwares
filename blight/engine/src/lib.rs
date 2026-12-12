@@ -240,7 +240,7 @@ fn validate_url(value: &str) -> Result<(), LedgerError> {
     };
     if !scheme.eq_ignore_ascii_case("https")
         || rest.is_empty()
-        || rest.contains(['@', '\\\\'])
+        || rest.contains(['@', '\\'])
         || rest.chars().any(char::is_whitespace)
         || rest.chars().any(char::is_control)
     {
