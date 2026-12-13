@@ -77,6 +77,28 @@ pub enum ApplicationStatus {
     New, VerifyLocation, ReadyToApply, Applied, Screening, Rejected, Closed, ContractComplete,
 }
 
+/// One-use evidence that the user explicitly authorized an application submission.
+#[derive(Debug)]
+pub struct ApplicationAuthorization {
+    authorized_on: String,
+}
+
+impl ApplicationAuthorization {
+    pub fn confirm_user_authorization(
+        explicitly_confirmed: bool,
+        authorized_on: impl Into<String>,
+    ) -> Result<Self, LedgerError> {
+        if !explicitly_confirmed {
+            return Err(LedgerError::Invalid(
+                "application submission requires explicit user authorization".into(),
+            ));
+        }
+        let authorized_on = authorized_on.into();
+        validate_date(&authorized_on)?;
+        Ok(Self { authorized_on })
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum EmploymentType { FullTime, PartTime, Contract, Temporary, Freelance, Unknown }
@@ -158,6 +180,11 @@ impl NewOpportunity {
                 require_text("employer", &job.employer)?;
                 require_text("role", &job.role)?;
                 require_text("remote_scope", &job.remote_scope)?;
+                if job.application_status == ApplicationStatus::Applied {
+                    return Err(LedgerError::Invalid(
+                        "APPLIED cannot be ingested; use record_application_submission with explicit user authorization".into(),
+                    ));
+                }
                 if job.application_status == ApplicationStatus::ReadyToApply {
                     let primary_source = self.evidence.iter()
                         .any(|item| item.level == EvidenceLevel::Primary);
@@ -437,6 +464,39 @@ impl Ledger {
         Ok(item.clone())
     }
 
+    /// Records an application as submitted only with an explicit user authorization token.
+    pub fn record_application_submission(
+        &self,
+        id: &str,
+        authorization: ApplicationAuthorization,
+    ) -> Result<Opportunity, LedgerError> {
+        validate_date(&authorization.authorized_on)?;
+        self.ensure_parent()?;
+        let _lock = LedgerLock::acquire(&self.path)?;
+        let mut items = self.read_all()?;
+        let item = items.iter_mut().find(|item| item.id == id)
+            .ok_or_else(|| LedgerError::Missing(id.to_owned()))?;
+        match &mut item.kind {
+            OpportunityKind::Employment(job)
+                if job.application_status == ApplicationStatus::ReadyToApply =>
+            {
+                job.application_status = ApplicationStatus::Applied;
+            }
+            OpportunityKind::Employment(_) => {
+                return Err(LedgerError::Invalid(
+                    "application submission requires READY_TO_APPLY status".into(),
+                ));
+            }
+            OpportunityKind::Commercial(_) => {
+                return Err(LedgerError::Invalid(
+                    "commercial opportunities cannot receive employment application status".into(),
+                ));
+            }
+        }
+        self.append_locked(item)?;
+        Ok(item.clone())
+    }
+
     fn append_locked(&self, item: &Opportunity) -> Result<(), LedgerError> {
         let mut file = OpenOptions::new().create(true).append(true).open(&self.path)?;
         serde_json::to_writer(&mut file, item)?;
@@ -605,6 +665,48 @@ mod tests {
 
         item.evidence[0].level = EvidenceLevel::Unverified;
         assert!(item.validate().is_err());
+    }
+
+    #[test]
+    fn application_submission_requires_explicit_user_authorization() {
+        let path = temp_ledger();
+        let ledger = Ledger::new(&path);
+        let mut candidate = sample();
+        if let OpportunityKind::Employment(ref mut job) = candidate.kind {
+            job.remote_us_eligibility_verified = true;
+            job.employer_source_verified = true;
+            job.compensation_verified = true;
+            job.experience_requirement_verified = true;
+            job.application_status = ApplicationStatus::ReadyToApply;
+        }
+        let item = candidate.into_opportunity().unwrap();
+        let id = item.id.clone();
+        ledger.insert(item).unwrap();
+
+        assert!(ApplicationAuthorization::confirm_user_authorization(false, "2026-12-13").is_err());
+        assert!(ledger.record_application_submission(
+            &id,
+            ApplicationAuthorization::confirm_user_authorization(true, "2026-12-13").unwrap(),
+        ).is_ok());
+
+        let stored = ledger.list().unwrap();
+        assert_eq!(
+            match &stored[0].kind {
+                OpportunityKind::Employment(job) => &job.application_status,
+                OpportunityKind::Commercial(_) => panic!("employment record changed type"),
+            },
+            &ApplicationStatus::Applied
+        );
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn rejects_applied_status_without_authorization_at_acquisition() {
+        let mut candidate = sample();
+        if let OpportunityKind::Employment(ref mut job) = candidate.kind {
+            job.application_status = ApplicationStatus::Applied;
+        }
+        assert!(candidate.validate().is_err());
     }
 
     #[test]
