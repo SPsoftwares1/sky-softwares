@@ -153,10 +153,11 @@ fn is_us_location(value: &Value) -> bool {
 }
 
 fn parse_salary(value: &Value) -> Option<Salary> {
-    let value = value.get("value")?;
+    let amount = value.get("value")?;
     Some(Salary {
         currency: value
             .get("currency")
+            .or_else(|| amount.get("currency"))
             .and_then(Value::as_str)
             .map(str::to_owned),
         minimum: value.get("minValue").and_then(value_text),
@@ -177,7 +178,7 @@ fn is_absolute_https(value: &str) -> bool {
         return false;
     }
     let authority = authority_and_path.split(['/', '?', '#']).next().unwrap_or_default();
-    !authority.is_empty() && !authority.contains(['@', '\\\\'])
+    !authority.is_empty() && !authority.contains(['@', '\\'])
 }
 
 #[cfg(test)]
