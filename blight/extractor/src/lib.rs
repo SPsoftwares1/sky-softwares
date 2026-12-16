@@ -52,10 +52,7 @@ pub struct JobPosting {
     pub salary: Option<Salary>,
 }
 
-pub fn extract_job_posting(
-    document: &Value,
-    source_url: &str,
-) -> Result<JobPosting, ExtractError> {
+pub fn extract_job_posting(document: &Value, source_url: &str) -> Result<JobPosting, ExtractError> {
     if !is_absolute_https(source_url) {
         return Err(ExtractError::InvalidJsonLd);
     }
@@ -87,9 +84,7 @@ pub fn extract_job_posting(
         employer,
         remote_us_eligibility,
         employment_type: string_field(posting.get("employmentType")),
-        experience_requirement: posting
-            .get("experienceRequirements")
-            .and_then(value_text),
+        experience_requirement: posting.get("experienceRequirements").and_then(value_text),
         salary: posting.get("baseSalary").and_then(parse_salary),
     })
 }
@@ -110,9 +105,9 @@ fn find_job_posting(value: &Value) -> Option<&Value> {
 fn is_job_posting_type(value: Option<&Value>) -> bool {
     match value {
         Some(Value::String(name)) => name == "JobPosting",
-        Some(Value::Array(names)) => names.iter().any(|name| {
-            name.as_str().is_some_and(|name| name == "JobPosting")
-        }),
+        Some(Value::Array(names)) => names
+            .iter()
+            .any(|name| name.as_str().is_some_and(|name| name == "JobPosting")),
         _ => false,
     }
 }
@@ -125,7 +120,10 @@ fn value_text(value: &Value) -> Option<String> {
     match value {
         Value::String(text) => Some(text.clone()),
         Value::Number(number) => Some(number.to_string()),
-        Value::Object(object) => object.get("name").and_then(Value::as_str).map(str::to_owned),
+        Value::Object(object) => object
+            .get("name")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
         _ => None,
     }
 }
@@ -162,7 +160,10 @@ fn parse_salary(value: &Value) -> Option<Salary> {
             .map(str::to_owned),
         minimum: value.get("minValue").and_then(value_text),
         maximum: value.get("maxValue").and_then(value_text),
-        unit: value.get("unitText").and_then(Value::as_str).map(str::to_owned),
+        unit: value
+            .get("unitText")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
     })
 }
 
@@ -177,7 +178,10 @@ fn is_absolute_https(value: &str) -> bool {
     {
         return false;
     }
-    let authority = authority_and_path.split(['/', '?', '#']).next().unwrap_or_default();
+    let authority = authority_and_path
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or_default();
     !authority.is_empty() && !authority.contains(['@', '\\'])
 }
 
@@ -221,7 +225,10 @@ mod tests {
         let extracted = extract_job_posting(&posting(), source()).unwrap();
         assert_eq!(extracted.title, "Senior Systems Engineer");
         assert_eq!(extracted.employer, "Example Systems");
-        assert_eq!(extracted.remote_us_eligibility, UsRemoteEligibility::VerifiedUsRemote);
+        assert_eq!(
+            extracted.remote_us_eligibility,
+            UsRemoteEligibility::VerifiedUsRemote
+        );
         assert_eq!(extracted.employment_type.as_deref(), Some("FULL_TIME"));
         assert_eq!(
             extracted.experience_requirement.as_deref(),
@@ -252,13 +259,19 @@ mod tests {
         });
         let extracted = extract_job_posting(&document, source()).unwrap();
         assert_eq!(extracted.title, "Platform Engineer");
-        assert_eq!(extracted.remote_us_eligibility, UsRemoteEligibility::Unverified);
+        assert_eq!(
+            extracted.remote_us_eligibility,
+            UsRemoteEligibility::Unverified
+        );
     }
 
     #[test]
     fn does_not_infer_us_remote_from_telecommute_alone() {
         let mut document = posting();
-        document.as_object_mut().unwrap().remove("applicantLocationRequirements");
+        document
+            .as_object_mut()
+            .unwrap()
+            .remove("applicantLocationRequirements");
         let extracted = extract_job_posting(&document, source()).unwrap();
         assert_eq!(extracted.remote_us_eligibility, UsRemoteEligibility::Unverified);
     }
@@ -278,7 +291,10 @@ mod tests {
             Err(ExtractError::NotJobPosting)
         );
         let mut document = posting();
-        document.as_object_mut().unwrap().remove("hiringOrganization");
+        document
+            .as_object_mut()
+            .unwrap()
+            .remove("hiringOrganization");
         assert_eq!(
             extract_job_posting(&document, source()),
             Err(ExtractError::MissingField("hiringOrganization.name"))
@@ -291,7 +307,7 @@ mod tests {
             "http://careers.example.com/job",
             "https://user@careers.example.com/job",
             "https://careers.example.com/job with spaces",
-            "https:///job"
+            "https:///job",
         ] {
             assert_eq!(
                 extract_job_posting(&posting(), url),
