@@ -104,6 +104,31 @@ fn polynomial_mod(coefficients: &[i128], x: u64, modulus: u64) -> u64 {
     value as u64
 }
 
+/// Right Glaive reconstruction using an independent power-sum evaluator.
+///
+/// Unlike Left Glaive's Horner evaluation, this computes each coefficient
+/// against an incrementally generated power of x. Keeping the algorithms
+/// structurally distinct makes the reconstruction check capable of detecting
+/// defects in the candidate-generation evaluator.
+pub(crate) fn right_glaive_reconstruct(
+    coefficients: &[i128],
+    x: u64,
+    modulus: u64,
+) -> u64 {
+    let modulus = modulus as u128;
+    let x = x as u128 % modulus;
+    let mut power = 1_u128;
+    let mut value = 0_u128;
+
+    for &coefficient in coefficients {
+        let coefficient = coefficient.rem_euclid(modulus as i128) as u128;
+        value = (value + coefficient * power) % modulus;
+        power = (power * x) % modulus;
+    }
+
+    value as u64
+}
+
 fn defect_order(residual: u64, p: u64, precision: u32) -> u32 {
     if residual == 0 {
         return precision;
@@ -232,7 +257,8 @@ pub fn solve_congruence(
                     return Err(LiftError::NodeBudgetExceeded);
                 }
                 polynomial_evaluations += 1;
-                let reconstructed = polynomial_mod(coefficients, candidate, next_modulus);
+                let reconstructed =
+                    right_glaive_reconstruct(coefficients, candidate, next_modulus);
                 if reconstructed != target_residue {
                     rejected_digits += 1;
                     continue;
@@ -353,6 +379,29 @@ pub fn exhaustive_roots(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn right_glaive_power_sum_matches_left_glaive_horner_across_signed_polynomials() {
+        let polynomials: &[&[i128]] = &[
+            &[0],
+            &[1, -1],
+            &[-5, 1],
+            &[3, -7, 2],
+            &[i128::MIN, i128::MAX, -11, 5],
+        ];
+
+        for modulus in [2_u64, 3, 8, 27, 125, 256, 6_561] {
+            for coefficients in polynomials {
+                for x in 0..modulus.min(64) {
+                    assert_eq!(
+                        right_glaive_reconstruct(coefficients, x, modulus),
+                        polynomial_mod(coefficients, x, modulus),
+                        "modulus={modulus}, x={x}, coefficients={coefficients:?}"
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn lifts_a_linear_root_without_scanning_the_full_domain() {
