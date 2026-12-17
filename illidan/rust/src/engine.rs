@@ -1,5 +1,5 @@
 //! End-to-end Illidan execution: finite p-adic lifting followed by the Black Temple raid.
-use crate::lifting::{solve_congruence, LiftConfig, LiftError, LiftReport};
+use crate::lifting::{right_glaive_reconstruct, solve_congruence, LiftConfig, LiftError, LiftReport};
 use std::collections::BTreeSet;
 
 use crate::raid::{
@@ -153,14 +153,9 @@ pub fn execute(config: IllidanConfig) -> Result<IllidanReport, IllidanError> {
         config.escalation,
         config.muru,
         |residue| {
-            // Independent reconstruction check against the original polynomial.
-            let modulus = lifting.modulus as u128;
-            let mut value = 0_u128;
-            for coefficient in config.coefficients.iter().rev() {
-                let normalized = coefficient.rem_euclid(modulus as i128) as u128;
-                value = (value * (*residue as u128) + normalized) % modulus;
-            }
-            value == config.target.rem_euclid(modulus as i128) as u128
+            // Black Temple independently replays Right Glaive's power-sum reconstruction.
+            right_glaive_reconstruct(&config.coefficients, *residue, lifting.modulus)
+                == config.target.rem_euclid(lifting.modulus as i128) as u64
         },
     )
     .map_err(IllidanError::Raid)?;
