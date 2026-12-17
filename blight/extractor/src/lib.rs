@@ -273,7 +273,10 @@ mod tests {
             .unwrap()
             .remove("applicantLocationRequirements");
         let extracted = extract_job_posting(&document, source()).unwrap();
-        assert_eq!(extracted.remote_us_eligibility, UsRemoteEligibility::Unverified);
+        assert_eq!(
+            extracted.remote_us_eligibility,
+            UsRemoteEligibility::Unverified
+        );
     }
 
     #[test]
@@ -281,7 +284,10 @@ mod tests {
         let mut document = posting();
         document.as_object_mut().unwrap().remove("jobLocationType");
         let extracted = extract_job_posting(&document, source()).unwrap();
-        assert_eq!(extracted.remote_us_eligibility, UsRemoteEligibility::Unverified);
+        assert_eq!(
+            extracted.remote_us_eligibility,
+            UsRemoteEligibility::Unverified
+        );
     }
 
     #[test]
