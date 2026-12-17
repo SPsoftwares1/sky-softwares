@@ -158,9 +158,9 @@ fn parse_salary(value: &Value) -> Option<Salary> {
             .or_else(|| amount.get("currency"))
             .and_then(Value::as_str)
             .map(str::to_owned),
-        minimum: value.get("minValue").and_then(value_text),
-        maximum: value.get("maxValue").and_then(value_text),
-        unit: value
+        minimum: amount.get("minValue").and_then(value_text),
+        maximum: amount.get("maxValue").and_then(value_text),
+        unit: amount
             .get("unitText")
             .and_then(Value::as_str)
             .map(str::to_owned),
