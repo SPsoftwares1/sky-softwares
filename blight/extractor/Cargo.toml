@@ -1,0 +1,11 @@
+[package]
+name = "blight-job-extractor"
+version = "0.1.0"
+edition = "2021"
+description = "Conservative schema.org JobPosting JSON-LD extraction for Blight"
+license = "MIT"
+
+[dependencies]
+serde_json = "1"
+
+[workspace]
