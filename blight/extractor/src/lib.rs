@@ -104,12 +104,20 @@ fn find_job_posting(value: &Value) -> Option<&Value> {
 
 fn is_job_posting_type(value: Option<&Value>) -> bool {
     match value {
-        Some(Value::String(name)) => name == "JobPosting",
+        Some(Value::String(name)) => is_job_posting_name(name),
         Some(Value::Array(names)) => names
             .iter()
-            .any(|name| name.as_str().is_some_and(|name| name == "JobPosting")),
+            .any(|name| name.as_str().is_some_and(is_job_posting_name)),
         _ => false,
     }
+}
+
+fn is_job_posting_name(name: &str) -> bool {
+    name == "JobPosting"
+        || name == "https://schema.org/JobPosting"
+        || name == "http://schema.org/JobPosting"
+        || name == "https://schema.org#JobPosting"
+        || name == "http://schema.org#JobPosting"
 }
 
 fn string_field(value: Option<&Value>) -> Option<String> {
@@ -262,6 +270,41 @@ mod tests {
         assert_eq!(
             extracted.remote_us_eligibility,
             UsRemoteEligibility::Unverified
+        );
+    }
+
+    #[test]
+    fn recognizes_schema_org_job_posting_iris() {
+        for type_name in [
+            "https://schema.org/JobPosting",
+            "http://schema.org/JobPosting",
+            "https://schema.org#JobPosting",
+            "http://schema.org#JobPosting",
+        ] {
+            let mut document = posting();
+            document["@type"] = Value::String(type_name.to_owned());
+            let extracted = extract_job_posting(&document, source()).unwrap();
+            assert_eq!(extracted.title, "Senior Systems Engineer");
+        }
+    }
+
+    #[test]
+    fn recognizes_schema_org_job_posting_iris_in_type_arrays() {
+        let mut document = posting();
+        document["@type"] = serde_json::json!([
+            "https://schema.org/Thing",
+            "https://schema.org/JobPosting"
+        ]);
+        assert!(extract_job_posting(&document, source()).is_ok());
+    }
+
+    #[test]
+    fn does_not_accept_unrelated_type_iris_with_job_posting_suffix() {
+        let mut document = posting();
+        document["@type"] = Value::String("https://attacker.example/JobPosting".into());
+        assert_eq!(
+            extract_job_posting(&document, source()),
+            Err(ExtractError::NotJobPosting)
         );
     }
 
