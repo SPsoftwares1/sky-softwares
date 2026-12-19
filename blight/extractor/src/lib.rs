@@ -291,10 +291,8 @@ mod tests {
     #[test]
     fn recognizes_schema_org_job_posting_iris_in_type_arrays() {
         let mut document = posting();
-        document["@type"] = serde_json::json!([
-            "https://schema.org/Thing",
-            "https://schema.org/JobPosting"
-        ]);
+        document["@type"] =
+            serde_json::json!(["https://schema.org/Thing", "https://schema.org/JobPosting"]);
         assert!(extract_job_posting(&document, source()).is_ok());
     }
 
