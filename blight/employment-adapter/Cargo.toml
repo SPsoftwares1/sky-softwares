@@ -1,0 +1,13 @@
+[package]
+name = "blight-employment-adapter"
+version = "0.1.0"
+edition = "2021"
+description = "Maps extracted employer JobPosting evidence into Blight's employment ledger"
+license = "MIT"
+
+[dependencies]
+blight-engine = { path = "../engine" }
+blight-job-extractor = { path = "../extractor" }
+serde_json = "1"
+
+[workspace]
