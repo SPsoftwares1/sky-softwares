@@ -82,7 +82,11 @@ pub fn map_job_posting(posting: &JobPosting, observed_on: &str) -> NewOpportunit
 
 fn format_salary(salary: &Salary) -> Option<String> {
     let mut fields = Vec::with_capacity(3);
-    if let Some(currency) = salary.currency.as_deref().filter(|value| !value.trim().is_empty()) {
+    if let Some(currency) = salary
+        .currency
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+    {
         fields.push(currency.to_owned());
     }
 
@@ -95,7 +99,11 @@ fn format_salary(salary: &Salary) -> Option<String> {
     if let Some(range) = range {
         fields.push(range);
     }
-    if let Some(unit) = salary.unit.as_deref().filter(|value| !value.trim().is_empty()) {
+    if let Some(unit) = salary
+        .unit
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+    {
         fields.push(unit.to_owned());
     }
 
@@ -186,7 +194,10 @@ mod tests {
     #[test]
     fn missing_us_remote_evidence_stays_unverified() {
         let mut document = posting();
-        document.as_object_mut().unwrap().remove("applicantLocationRequirements");
+        document
+            .as_object_mut()
+            .unwrap()
+            .remove("applicantLocationRequirements");
         let item = extract_to_opportunity(&document, SOURCE, OBSERVED).unwrap();
         assert!(!employment(&item).remote_us_eligibility_verified);
     }
@@ -209,6 +220,9 @@ mod tests {
     fn rejects_non_job_posting_input() {
         let error = extract_to_opportunity(&json!({"@type": "Organization"}), SOURCE, OBSERVED)
             .unwrap_err();
-        assert!(matches!(error, AdapterError::Extraction(ExtractError::NotJobPosting)));
+        assert!(matches!(
+            error,
+            AdapterError::Extraction(ExtractError::NotJobPosting)
+        ));
     }
 }
