@@ -1,0 +1,31 @@
+name: Blight JobPosting Extractor
+
+on:
+  push:
+    branches: ["blight/**"]
+    paths:
+      - "blight/extractor/**"
+      - ".github/workflows/blight-extractor.yml"
+  pull_request:
+    paths:
+      - "blight/extractor/**"
+      - ".github/workflows/blight-extractor.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: blight/extractor
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt -- --check
+      - run: cargo test --all-targets
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo build --release
