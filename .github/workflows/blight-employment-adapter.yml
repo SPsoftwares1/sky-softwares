@@ -1,0 +1,35 @@
+name: Blight Employment Adapter
+
+on:
+  push:
+    branches: ["blight/**"]
+    paths:
+      - "blight/engine/**"
+      - "blight/extractor/**"
+      - "blight/employment-adapter/**"
+      - ".github/workflows/blight-employment-adapter.yml"
+  pull_request:
+    paths:
+      - "blight/engine/**"
+      - "blight/extractor/**"
+      - "blight/employment-adapter/**"
+      - ".github/workflows/blight-employment-adapter.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: blight/employment-adapter
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt -- --check
+      - run: cargo test --all-targets
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo build --release
