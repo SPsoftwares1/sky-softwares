@@ -47,8 +47,7 @@ pub fn extract_to_opportunity(
 
 /// Converts extracted fields without upgrading extraction into employer or pay verification.
 pub fn map_job_posting(posting: &JobPosting, observed_on: &str) -> NewOpportunity {
-    let remote_verified =
-        posting.remote_us_eligibility == UsRemoteEligibility::VerifiedUsRemote;
+    let remote_verified = posting.remote_us_eligibility == UsRemoteEligibility::VerifiedUsRemote;
     let remote_scope = if remote_verified {
         "TELECOMMUTE; applicant location requirements explicitly include the United States"
     } else {
