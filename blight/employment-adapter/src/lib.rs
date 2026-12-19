@@ -111,7 +111,12 @@ fn format_salary(salary: &Salary) -> Option<String> {
 }
 
 fn map_employment_type(value: Option<&str>) -> EmploymentType {
-    match value.unwrap_or_default().trim().to_ascii_uppercase().as_str() {
+    match value
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_uppercase()
+        .as_str()
+    {
         "FULL_TIME" => EmploymentType::FullTime,
         "PART_TIME" => EmploymentType::PartTime,
         "CONTRACT" | "CONTRACTOR" => EmploymentType::Contract,
