@@ -1,3 +1,5 @@
+pub mod html;
+
 //! Conservative extraction of schema.org JobPosting JSON-LD.
 //!
 //! This crate parses supplied JSON-LD only. It performs no network requests,
