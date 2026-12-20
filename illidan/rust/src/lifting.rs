@@ -562,4 +562,34 @@ mod tests {
         assert_eq!(report.roots, vec![0]);
         assert_eq!(report.nodes_visited, 0);
     }
+    #[test]
+    fn right_glaive_reconstruction_is_charged_to_the_shared_evaluation_budget() {
+        let result = solve_congruence(
+            &[0],
+            0,
+            2,
+            1,
+            LiftConfig {
+                max_nodes: 3,
+                max_candidates: 8,
+            },
+        );
+        assert_eq!(result, Err(LiftError::NodeBudgetExceeded));
+    }
+
+    #[test]
+    fn candidate_budget_rejects_the_first_root_beyond_the_limit() {
+        let result = solve_congruence(
+            &[0],
+            0,
+            2,
+            1,
+            LiftConfig {
+                max_nodes: 8,
+                max_candidates: 1,
+            },
+        );
+        assert_eq!(result, Err(LiftError::CandidateBudgetExceeded));
+    }
+
 }
