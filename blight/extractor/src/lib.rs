@@ -1,11 +1,11 @@
-pub mod html;
-
 //! Conservative extraction of schema.org JobPosting JSON-LD.
 //!
 //! This crate parses supplied JSON-LD only. It performs no network requests,
 //! HTML scraping, geolocation inference, salary conversion, or application action.
 //! US-remote eligibility is verified only when the posting explicitly declares
 //! TELECOMMUTE and an applicantLocationRequirements entry naming the United States.
+
+pub mod html;
 
 use serde_json::Value;
 use std::fmt;
