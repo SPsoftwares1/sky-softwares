@@ -104,13 +104,17 @@ impl ApplicationAuthorization {
             ));
         }
 
-        let expected = format!("SUBMIT {opportunity_id}");
+        let expected = format!("RECORD_SUBMITTED {opportunity_id}");
         let mut stderr = io::stderr().lock();
         writeln!(
             stderr,
-            "This records an application as submitted; it does not submit an application."
+            "Only continue after you have actually submitted this application outside Blight."
         )?;
-        write!(stderr, "To authorize opportunity {opportunity_id}, type '{expected}': ")?;
+        writeln!(
+            stderr,
+            "This command records the completed submission; it does not contact the employer."
+        )?;
+        write!(stderr, "To record the submitted application for {opportunity_id}, type '{expected}': ")?;
         stderr.flush()?;
 
         let mut confirmation = String::new();
