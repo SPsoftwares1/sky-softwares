@@ -54,9 +54,7 @@ fn is_job_posting(value: &Value) -> bool {
     };
     match value.get("@type") {
         Some(Value::String(name)) => is_name(name),
-        Some(Value::Array(names)) => names.iter().any(|name| {
-            name.as_str().is_some_and(is_name)
-        }),
+        Some(Value::Array(names)) => names.iter().any(|name| name.as_str().is_some_and(is_name)),
         _ => false,
     }
 }
@@ -117,15 +115,18 @@ mod tests {
             posting("Platform Engineer"),
             posting("Infrastructure Engineer")
         ]});
-        let html = format!(
-            "{}{}",
-            script(&graph),
-            script(&posting("Systems Engineer"))
-        );
+        let html = format!("{}{}", script(&graph), script(&posting("Systems Engineer")));
         let result = extract_job_postings_from_html(&html, SOURCE).unwrap();
         assert_eq!(
-            result.iter().map(|job| job.title.as_str()).collect::<Vec<_>>(),
-            ["Platform Engineer", "Infrastructure Engineer", "Systems Engineer"]
+            result
+                .iter()
+                .map(|job| job.title.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "Platform Engineer",
+                "Infrastructure Engineer",
+                "Systems Engineer"
+            ]
         );
     }
 
@@ -135,7 +136,10 @@ mod tests {
             "<script type=\"application/javascript\">not json</script>{}",
             script(&posting("Systems Engineer"))
         );
-        assert_eq!(extract_job_postings_from_html(&html, SOURCE).unwrap().len(), 1);
+        assert_eq!(
+            extract_job_postings_from_html(&html, SOURCE).unwrap().len(),
+            1
+        );
     }
 
     #[test]
