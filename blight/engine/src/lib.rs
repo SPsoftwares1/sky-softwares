@@ -4,7 +4,7 @@ use std::{
     collections::BTreeMap,
     fmt,
     fs::{self, File, OpenOptions},
-    io::{BufRead, BufReader, Write},
+    io::{self, BufRead, BufReader, IsTerminal, Write},
     path::{Path, PathBuf},
 };
 
@@ -77,25 +77,54 @@ pub enum ApplicationStatus {
     New, VerifyLocation, ReadyToApply, Applied, Screening, Rejected, Closed, ContractComplete,
 }
 
-/// One-use evidence that the user explicitly authorized an application submission.
+/// One-use, opportunity-bound evidence collected from an interactive terminal.
 #[derive(Debug)]
 pub struct ApplicationAuthorization {
+    opportunity_id: String,
     authorized_on: String,
 }
 
 impl ApplicationAuthorization {
-    pub fn confirm_user_authorization(
-        explicitly_confirmed: bool,
+    /// Requests an explicit, record-specific confirmation from a human at a terminal.
+    ///
+    /// Background jobs, pipes, and non-interactive callers cannot manufacture consent
+    /// by passing a Boolean. The confirmation phrase is bound to the target opportunity.
+    pub fn request_for_opportunity(
+        opportunity_id: &str,
         authorized_on: impl Into<String>,
     ) -> Result<Self, LedgerError> {
-        if !explicitly_confirmed {
-            return Err(LedgerError::Invalid(
-                "application submission requires explicit user authorization".into(),
-            ));
-        }
+        require_text("opportunity_id", opportunity_id)?;
         let authorized_on = authorized_on.into();
         validate_date(&authorized_on)?;
-        Ok(Self { authorized_on })
+
+        let stdin = io::stdin();
+        if !stdin.is_terminal() {
+            return Err(LedgerError::Invalid(
+                "application authorization requires an interactive terminal".into(),
+            ));
+        }
+
+        let expected = format!("SUBMIT {opportunity_id}");
+        let mut stderr = io::stderr().lock();
+        writeln!(
+            stderr,
+            "This records an application as submitted; it does not submit an application."
+        )?;
+        write!(stderr, "To authorize opportunity {opportunity_id}, type '{expected}': ")?;
+        stderr.flush()?;
+
+        let mut confirmation = String::new();
+        stdin.lock().read_line(&mut confirmation)?;
+        if confirmation.trim() != expected {
+            return Err(LedgerError::Invalid(
+                "application authorization phrase did not match".into(),
+            ));
+        }
+
+        Ok(Self {
+            opportunity_id: opportunity_id.to_owned(),
+            authorized_on,
+        })
     }
 }
 
@@ -471,6 +500,11 @@ impl Ledger {
         authorization: ApplicationAuthorization,
     ) -> Result<Opportunity, LedgerError> {
         validate_date(&authorization.authorized_on)?;
+        if authorization.opportunity_id != id {
+            return Err(LedgerError::Invalid(
+                "application authorization is bound to a different opportunity".into(),
+            ));
+        }
         self.ensure_parent()?;
         let _lock = LedgerLock::acquire(&self.path)?;
         let mut items = self.read_all()?;
@@ -668,36 +702,14 @@ mod tests {
     }
 
     #[test]
-    fn application_submission_requires_explicit_user_authorization() {
-        let path = temp_ledger();
-        let ledger = Ledger::new(&path);
-        let mut candidate = sample();
-        if let OpportunityKind::Employment(ref mut job) = candidate.kind {
-            job.remote_us_eligibility_verified = true;
-            job.employer_source_verified = true;
-            job.compensation_verified = true;
-            job.experience_requirement_verified = true;
-            job.application_status = ApplicationStatus::ReadyToApply;
-        }
-        let item = candidate.into_opportunity().unwrap();
-        let id = item.id.clone();
-        ledger.insert(item).unwrap();
-
-        assert!(ApplicationAuthorization::confirm_user_authorization(false, "2026-12-13").is_err());
-        assert!(ledger.record_application_submission(
-            &id,
-            ApplicationAuthorization::confirm_user_authorization(true, "2026-12-13").unwrap(),
-        ).is_ok());
-
-        let stored = ledger.list().unwrap();
-        assert_eq!(
-            match &stored[0].kind {
-                OpportunityKind::Employment(job) => &job.application_status,
-                OpportunityKind::Commercial(_) => panic!("employment record changed type"),
-            },
-            &ApplicationStatus::Applied
-        );
-        let _ = fs::remove_file(&path);
+    fn application_authorization_rejects_non_interactive_callers() {
+        let error = ApplicationAuthorization::request_for_opportunity(
+            "opportunity-123",
+            "2026-12-21",
+        )
+        .unwrap_err();
+        assert!(matches!(error, LedgerError::Invalid(message)
+            if message.contains("interactive terminal")));
     }
 
     #[test]
