@@ -96,9 +96,7 @@ mod tests {
     }
 
     fn script(document: &Value) -> String {
-        format!(
-            "<script type=\"application/ld+json\">{document}</script>"
-        )
+        format!("<script type=\"application/ld+json\">{document}</script>")
     }
 
     #[test]
