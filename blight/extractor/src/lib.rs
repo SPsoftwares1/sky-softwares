@@ -5,6 +5,8 @@
 //! US-remote eligibility is verified only when the posting explicitly declares
 //! TELECOMMUTE and an applicantLocationRequirements entry naming the United States.
 
+pub mod html;
+
 use serde_json::Value;
 use std::fmt;
 
