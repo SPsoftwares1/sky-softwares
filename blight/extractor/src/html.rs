@@ -1,6 +1,6 @@
 //! HTML extraction for schema.org JobPosting JSON-LD script elements.
 
-use crate::{extract_job_posting, ExtractError, JobPosting};
+use crate::{extract_job_posting, ExtractError, JobPosting, MAX_HTML_BYTES};
 use scraper::{Html, Selector};
 use serde_json::Value;
 
@@ -13,6 +13,13 @@ pub fn extract_job_postings_from_html(
     html: &str,
     source_url: &str,
 ) -> Result<Vec<JobPosting>, ExtractError> {
+    if html.len() > MAX_HTML_BYTES {
+        return Err(ExtractError::HtmlTooLarge {
+            actual: html.len(),
+            maximum: MAX_HTML_BYTES,
+        });
+    }
+
     let document = Html::parse_document(html);
     let selector = Selector::parse("script[type]").expect("static script selector is valid");
     let mut postings = Vec::new();
@@ -155,6 +162,28 @@ mod tests {
         assert_eq!(
             extract_job_postings_from_html(&html, SOURCE),
             Err(ExtractError::NotJobPosting)
+        );
+    }
+
+    #[test]
+    fn rejects_html_larger_than_the_configured_byte_limit_before_parsing() {
+        let html = "x".repeat(MAX_HTML_BYTES + 1);
+        assert_eq!(
+            extract_job_postings_from_html(&html, SOURCE),
+            Err(ExtractError::HtmlTooLarge {
+                actual: MAX_HTML_BYTES + 1,
+                maximum: MAX_HTML_BYTES,
+            })
+        );
+    }
+
+    #[test]
+    fn accepts_html_at_the_configured_byte_limit() {
+        let mut html = script(&posting("Systems Engineer"));
+        html.push_str(&" ".repeat(MAX_HTML_BYTES - html.len()));
+        assert_eq!(
+            extract_job_postings_from_html(&html, SOURCE).unwrap().len(),
+            1
         );
     }
 
