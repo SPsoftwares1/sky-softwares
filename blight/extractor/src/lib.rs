@@ -7,6 +7,9 @@
 
 pub mod html;
 
+/// Maximum HTML document size accepted by the employer JobPosting extractor.
+pub const MAX_HTML_BYTES: usize = 5 * 1024 * 1024;
+
 use serde_json::Value;
 use std::fmt;
 
@@ -15,6 +18,7 @@ pub enum ExtractError {
     InvalidJsonLd,
     NotJobPosting,
     MissingField(&'static str),
+    HtmlTooLarge { actual: usize, maximum: usize },
 }
 
 impl fmt::Display for ExtractError {
@@ -23,6 +27,10 @@ impl fmt::Display for ExtractError {
             Self::InvalidJsonLd => write!(f, "invalid JobPosting JSON-LD document"),
             Self::NotJobPosting => write!(f, "JSON-LD document contains no JobPosting"),
             Self::MissingField(field) => write!(f, "JobPosting is missing required field: {field}"),
+            Self::HtmlTooLarge { actual, maximum } => write!(
+                f,
+                "HTML document is {actual} bytes; maximum accepted size is {maximum} bytes"
+            ),
         }
     }
 }
