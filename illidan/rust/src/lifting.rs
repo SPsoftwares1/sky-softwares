@@ -189,6 +189,9 @@ pub fn solve_congruence(
     transition(&mut transitions, 0, CycleState::Idle, CycleState::InversionPrep);
 
     if precision == 0 {
+        if frontier.len() > config.max_candidates {
+            return Err(LiftError::CandidateBudgetExceeded);
+        }
         transition(&mut transitions, 0, CycleState::InversionPrep, CycleState::Complete);
         return Ok(LiftReport {
             modulus: 1,
@@ -418,6 +421,36 @@ mod tests {
             exhaustive_roots(&[-5, 1], 0, 2, 12, 4_096).unwrap(),
             report.roots
         );
+    }
+
+    #[test]
+    fn zero_candidate_budget_rejects_the_precision_zero_root() {
+        let result = solve_congruence(
+            &[1],
+            0,
+            2,
+            0,
+            LiftConfig {
+                max_nodes: 0,
+                max_candidates: 0,
+            },
+        );
+        assert_eq!(result, Err(LiftError::CandidateBudgetExceeded));
+    }
+
+    #[test]
+    fn zero_candidate_budget_allows_an_empty_positive_precision_solution_set() {
+        let result = solve_congruence(
+            &[1],
+            0,
+            2,
+            1,
+            LiftConfig {
+                max_nodes: 2,
+                max_candidates: 0,
+            },
+        );
+        assert_eq!(result.unwrap().roots, Vec::<u64>::new());
     }
 
     #[test]
