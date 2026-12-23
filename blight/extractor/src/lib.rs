@@ -209,10 +209,7 @@ fn is_absolute_https(value: &str) -> bool {
         if address.parse::<std::net::Ipv6Addr>().is_err() {
             return false;
         }
-        return suffix.is_empty()
-            || suffix
-                .strip_prefix(':')
-                .is_some_and(valid_port);
+        return suffix.is_empty() || suffix.strip_prefix(':').is_some_and(valid_port);
     }
 
     let (host, port) = match authority.split_once(':') {
@@ -461,7 +458,10 @@ mod tests {
             "https://[2001:db8::1]/job",
             "https://[2001:db8::1]:8443/job",
         ] {
-            assert!(extract_job_posting(&posting(), url).is_ok(), "expected acceptance: {url}");
+            assert!(
+                extract_job_posting(&posting(), url).is_ok(),
+                "expected acceptance: {url}"
+            );
         }
     }
 
