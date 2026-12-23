@@ -441,7 +441,7 @@ mod tests {
     #[test]
     fn zero_candidate_budget_allows_an_empty_positive_precision_solution_set() {
         let result = solve_congruence(
-            &[0, 1],
+            &[1],
             0,
             2,
             1,
