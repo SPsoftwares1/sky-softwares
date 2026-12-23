@@ -186,21 +186,67 @@ fn parse_salary(value: &Value) -> Option<Salary> {
 }
 
 fn is_absolute_https(value: &str) -> bool {
-    let Some((scheme, authority_and_path)) = value.split_once("://") else {
+    let Some((scheme, rest)) = value.split_once("://") else {
         return false;
     };
     if !scheme.eq_ignore_ascii_case("https")
-        || authority_and_path.is_empty()
-        || authority_and_path.chars().any(char::is_whitespace)
-        || authority_and_path.chars().any(char::is_control)
+        || rest.is_empty()
+        || rest.chars().any(char::is_whitespace)
+        || rest.chars().any(char::is_control)
     {
         return false;
     }
-    let authority = authority_and_path
-        .split(['/', '?', '#'])
-        .next()
-        .unwrap_or_default();
-    !authority.is_empty() && !authority.contains(['@', '\\'])
+
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    if authority.is_empty() || authority.contains(['@', '\\\\']) {
+        return false;
+    }
+
+    if let Some(address) = authority.strip_prefix('[') {
+        let Some((address, suffix)) = address.split_once(']') else {
+            return false;
+        };
+        if address.parse::<std::net::Ipv6Addr>().is_err() {
+            return false;
+        }
+        return suffix.is_empty()
+            || suffix
+                .strip_prefix(':')
+                .is_some_and(valid_port);
+    }
+
+    let (host, port) = match authority.split_once(':') {
+        Some((host, port)) => {
+            if port.contains(':') {
+                return false;
+            }
+            (host, Some(port))
+        }
+        None => (authority, None),
+    };
+    if port.is_some_and(|value| !valid_port(value))
+        || host.is_empty()
+        || host.len() > 253
+        || !host.is_ascii()
+    {
+        return false;
+    }
+
+    host.split('.').all(|label| {
+        !label.is_empty()
+            && label.len() <= 63
+            && !label.starts_with('-')
+            && !label.ends_with('-')
+            && label
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+    })
+}
+
+fn valid_port(value: &str) -> bool {
+    !value.is_empty()
+        && value.bytes().all(|byte| byte.is_ascii_digit())
+        && value.parse::<u16>().is_ok_and(|port| port != 0)
 }
 
 #[cfg(test)]
@@ -371,6 +417,40 @@ mod tests {
                 Err(ExtractError::InvalidJsonLd),
                 "expected rejection: {url}"
             );
+        }
+    }
+
+    #[test]
+    fn rejects_malformed_https_authorities() {
+        for url in [
+            "https://user@careers.example.com/job",
+            "https://careers.example.com:abc/job",
+            "https://careers.example.com:0/job",
+            "https://careers.example.com:65536/job",
+            "https://-invalid.example/job",
+            "https://careers..example.com/job",
+            "https://careers.example.com\\\\@attacker.example/job",
+            "https://[not-ipv6]/job",
+            "https://[2001:db8::1/job",
+            "https://careers.example.com:8443:9/job",
+        ] {
+            assert_eq!(
+                extract_job_posting(&posting(), url),
+                Err(ExtractError::InvalidJsonLd),
+                "expected rejection: {url}"
+            );
+        }
+    }
+
+    #[test]
+    fn accepts_valid_dns_ports_and_bracketed_ipv6_authorities() {
+        for url in [
+            "https://careers.example.com/job",
+            "https://careers.example.com:8443/job",
+            "https://[2001:db8::1]/job",
+            "https://[2001:db8::1]:8443/job",
+        ] {
+            assert!(extract_job_posting(&posting(), url).is_ok(), "expected acceptance: {url}");
         }
     }
 
