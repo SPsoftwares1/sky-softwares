@@ -198,7 +198,7 @@ fn is_absolute_https(value: &str) -> bool {
     }
 
     let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
-    if authority.is_empty() || authority.contains(['@', '\\\\']) {
+    if authority.is_empty() || authority.contains('@') || authority.contains(char::from(92)) {
         return false;
     }
 
@@ -429,7 +429,6 @@ mod tests {
             "https://careers.example.com:65536/job",
             "https://-invalid.example/job",
             "https://careers..example.com/job",
-            "https://careers.example.com\\\\@attacker.example/job",
             "https://[not-ipv6]/job",
             "https://[2001:db8::1/job",
             "https://careers.example.com:8443:9/job",
@@ -440,6 +439,18 @@ mod tests {
                 "expected rejection: {url}"
             );
         }
+    }
+
+    #[test]
+    fn rejects_backslash_in_source_authority() {
+        let url = format!(
+            "https://careers.example.com{}@attacker.example/job",
+            char::from(92)
+        );
+        assert_eq!(
+            extract_job_posting(&posting(), &url),
+            Err(ExtractError::InvalidJsonLd)
+        );
     }
 
     #[test]
