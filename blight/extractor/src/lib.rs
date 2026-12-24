@@ -7,7 +7,6 @@
 
 pub mod html;
 pub mod network_policy;
-pub mod network_policy;
 
 /// Maximum HTML document size accepted by the employer JobPosting extractor.
 pub const MAX_HTML_BYTES: usize = 5 * 1024 * 1024;
@@ -393,7 +392,10 @@ mod tests {
             Err(ExtractError::NotJobPosting)
         );
         let mut document = posting();
-        document.as_object_mut().unwrap().remove("hiringOrganization");
+        document
+            .as_object_mut()
+            .unwrap()
+            .remove("hiringOrganization");
         assert_eq!(
             extract_job_posting(&document, source()),
             Err(ExtractError::MissingField("hiringOrganization.name"))
@@ -401,10 +403,24 @@ mod tests {
     }
 
     #[test]
-    fn rejects_non_https_and_ambiguous_source_urls() {
+    fn rejects_non_https_or_ambiguous_source_urls() {
         for url in [
             "http://careers.example.com/job",
+            "https://user@careers.example.com/job",
+            "https://careers.example.com/job with spaces",
             "https:///job",
+        ] {
+            assert_eq!(
+                extract_job_posting(&posting(), url),
+                Err(ExtractError::InvalidJsonLd),
+                "expected rejection: {url}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_malformed_https_authorities() {
+        for url in [
             "https://user@careers.example.com/job",
             "https://careers.example.com:abc/job",
             "https://careers.example.com:0/job",
