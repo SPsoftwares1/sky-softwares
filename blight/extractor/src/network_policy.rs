@@ -40,12 +40,10 @@ pub fn validate_dns_answers(addresses: &[IpAddr]) -> Result<(), DestinationError
 pub fn is_public_destination(address: IpAddr) -> bool {
     match address {
         IpAddr::V4(address) => is_public_ipv4(address),
-        IpAddr::V6(address) => {
-            if let Some(mapped) = address.to_ipv4_mapped() {
-                return is_public_ipv4(mapped);
-            }
-            is_public_ipv6(address)
-        }
+        IpAddr::V6(address) => match address.to_ipv4_mapped() {
+            Some(mapped) => is_public_ipv4(mapped),
+            None => is_public_ipv6(address),
+        },
     }
 }
 
@@ -69,7 +67,9 @@ fn is_public_ipv4(address: Ipv4Addr) -> bool {
         (0xf000_0000, 4), // Reserved / limited broadcast
     ];
 
-    !DENIED.iter().any(|&(network, prefix)| in_ipv4_prefix(value, network, prefix))
+    !DENIED
+        .iter()
+        .any(|&(network, prefix)| in_ipv4_prefix(value, network, prefix))
 }
 
 fn in_ipv4_prefix(address: u32, network: u32, prefix: u8) -> bool {
@@ -90,7 +90,8 @@ fn is_public_ipv6(address: Ipv6Addr) -> bool {
     }
 
     // Exclude IETF special-purpose assignments, 6to4, and documentation space.
-    let in_2001_special = segments[0] == 0x2001 && segments[1] & 0xfe00 == 0;
+    let in_2001_special = segments[0] == 0x2001
+        && (segments[1] & 0xfe00 == 0 || segments[1] == 0x0db8);
     let in_6to4 = segments[0] == 0x2002;
     let in_documentation = segments[0] == 0x3fff && segments[1] & 0xf000 == 0;
 
