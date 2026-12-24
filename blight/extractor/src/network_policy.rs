@@ -50,10 +50,10 @@ pub fn is_public_destination(address: IpAddr) -> bool {
 fn is_public_ipv4(address: Ipv4Addr) -> bool {
     let value = u32::from(address);
     const DENIED: &[(u32, u8)] = &[
-        (0x0000_0000, 8), // "This" network
-        (0x0a00_0000, 8), // RFC 1918
+        (0x0000_0000, 8),  // "This" network
+        (0x0a00_0000, 8),  // RFC 1918
         (0x6440_0000, 10), // Shared address space
-        (0x7f00_0000, 8), // Loopback
+        (0x7f00_0000, 8),  // Loopback
         (0xa9fe_0000, 16), // Link-local
         (0xac10_0000, 12), // RFC 1918
         (0xc000_0000, 24), // IETF protocol assignments
@@ -63,8 +63,8 @@ fn is_public_ipv4(address: Ipv4Addr) -> bool {
         (0xc612_0000, 15), // Benchmarking
         (0xc633_6400, 24), // Documentation
         (0xcb00_7100, 24), // Documentation
-        (0xe000_0000, 4), // Multicast
-        (0xf000_0000, 4), // Reserved / limited broadcast
+        (0xe000_0000, 4),  // Multicast
+        (0xf000_0000, 4),  // Reserved / limited broadcast
     ];
 
     !DENIED
