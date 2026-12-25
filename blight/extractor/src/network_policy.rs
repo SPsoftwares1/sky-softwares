@@ -90,8 +90,8 @@ fn is_public_ipv6(address: Ipv6Addr) -> bool {
     }
 
     // Exclude IETF special-purpose assignments, 6to4, and documentation space.
-    let in_2001_special = segments[0] == 0x2001
-        && (segments[1] & 0xfe00 == 0 || segments[1] == 0x0db8);
+    let in_2001_special =
+        segments[0] == 0x2001 && (segments[1] & 0xfe00 == 0 || segments[1] == 0x0db8);
     let in_6to4 = segments[0] == 0x2002;
     let in_documentation = segments[0] == 0x3fff && segments[1] & 0xf000 == 0;
 
