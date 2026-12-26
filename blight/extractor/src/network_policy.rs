@@ -58,6 +58,9 @@ fn is_public_ipv4(address: Ipv4Addr) -> bool {
         (0xac10_0000, 12), // RFC 1918
         (0xc000_0000, 24), // IETF protocol assignments
         (0xc000_0200, 24), // Documentation
+        (0xc01f_c400, 24), // AS112-v4 special-purpose anycast
+        (0xc034_c100, 24), // AMT special-purpose anycast
+        (0xc0af_3000, 24), // Direct Delegation AS112 service
         (0xc058_6300, 24), // Deprecated 6to4 relay anycast
         (0xc0a8_0000, 16), // RFC 1918
         (0xc612_0000, 15), // Benchmarking
@@ -135,6 +138,21 @@ mod tests {
             "203.0.113.1",
             "224.0.0.1",
             "240.0.0.1",
+        ] {
+            let address = ip(address);
+            assert!(
+                !is_public_destination(address),
+                "unexpectedly accepted {address}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_iana_special_purpose_ipv4_anycast_ranges() {
+        for address in [
+            "192.31.196.1",
+            "192.52.193.1",
+            "192.175.48.1",
         ] {
             let address = ip(address);
             assert!(
