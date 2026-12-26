@@ -149,11 +149,7 @@ mod tests {
 
     #[test]
     fn rejects_iana_special_purpose_ipv4_anycast_ranges() {
-        for address in [
-            "192.31.196.1",
-            "192.52.193.1",
-            "192.175.48.1",
-        ] {
+        for address in ["192.31.196.1", "192.52.193.1", "192.175.48.1"] {
             let address = ip(address);
             assert!(
                 !is_public_destination(address),
