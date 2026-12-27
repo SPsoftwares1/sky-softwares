@@ -5,7 +5,9 @@
 //! validated socket addresses. It must not resolve the hostname again between
 //! validation and connection.
 
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::io;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream};
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DestinationError {
@@ -101,12 +103,123 @@ fn is_public_ipv6(address: Ipv6Addr) -> bool {
     !in_2001_special && !in_6to4 && !in_documentation
 }
 
+
+/// A DNS result set that has passed the destination policy.
+///
+/// The socket addresses are retained verbatim so callers connect to these
+/// numeric addresses instead of resolving the hostname a second time.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ValidatedDestinations {
+    addresses: Vec<SocketAddr>,
+}
+
+impl ValidatedDestinations {
+    /// Validates and retains a non-empty set of public socket addresses.
+    ///
+    /// Duplicate socket addresses are removed while preserving resolver order.
+    pub fn new(addresses: &[SocketAddr]) -> Result<Self, DestinationError> {
+        validate_dns_answers(
+            &addresses.iter().map(SocketAddr::ip).collect::<Vec<_>>(),
+        )?;
+
+        let mut unique = Vec::with_capacity(addresses.len());
+        for &address in addresses {
+            if !unique.contains(&address) {
+                unique.push(address);
+            }
+        }
+
+        Ok(Self { addresses: unique })
+    }
+
+    /// Returns the exact numeric endpoints that passed validation.
+    pub fn addresses(&self) -> &[SocketAddr] {
+        &self.addresses
+    }
+
+    /// Connects to retained numeric endpoints without performing DNS again.
+    ///
+    /// The duration is a total deadline across all candidate addresses, not a
+    /// per-address timeout. The returned peer address is the address reported
+    /// by the connected socket and must still be used for transport auditing.
+    pub fn connect_timeout(
+        &self,
+        timeout: Duration,
+    ) -> io::Result<(TcpStream, SocketAddr)> {
+        if timeout.is_zero() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "connection timeout must be non-zero",
+            ));
+        }
+
+        let started = Instant::now();
+        let mut last_error = None;
+
+        for &address in &self.addresses {
+            let remaining = timeout.saturating_sub(started.elapsed());
+            if remaining.is_zero() {
+                break;
+            }
+
+            match TcpStream::connect_timeout(&address, remaining) {
+                Ok(stream) => {
+                    let peer = stream.peer_addr()?;
+                    if peer != address {
+                        return Err(io::Error::new(
+                            io::ErrorKind::AddrNotAvailable,
+                            "connected peer differs from validated destination",
+                        ));
+                    }
+                    return Ok((stream, peer));
+                }
+                Err(error) => last_error = Some(error),
+            }
+        }
+
+        Err(last_error.unwrap_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::TimedOut,
+                "connection deadline elapsed before a destination connected",
+            )
+        }))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn ip(value: &str) -> IpAddr {
         value.parse().expect("test IP address is valid")
+    }
+
+
+    #[test]
+    fn validated_destinations_reject_mixed_dns_answers() {
+        let addresses = [
+            "8.8.8.8:443".parse().unwrap(),
+            "127.0.0.1:443".parse().unwrap(),
+        ];
+        assert_eq!(
+            ValidatedDestinations::new(&addresses),
+            Err(DestinationError::NonPublicAddress(ip("127.0.0.1")))
+        );
+    }
+
+    #[test]
+    fn validated_destinations_retain_numeric_endpoints_and_deduplicate() {
+        let address: SocketAddr = "8.8.8.8:443".parse().unwrap();
+        let destinations = ValidatedDestinations::new(&[address, address]).unwrap();
+        assert_eq!(destinations.addresses(), &[address]);
+    }
+
+    #[test]
+    fn pinned_connect_rejects_zero_timeout() {
+        let address: SocketAddr = "8.8.8.8:443".parse().unwrap();
+        let destinations = ValidatedDestinations::new(&[address]).unwrap();
+        let error = destinations.connect_timeout(Duration::ZERO).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
     }
 
     #[test]
