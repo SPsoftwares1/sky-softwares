@@ -103,7 +103,6 @@ fn is_public_ipv6(address: Ipv6Addr) -> bool {
     !in_2001_special && !in_6to4 && !in_documentation
 }
 
-
 /// A DNS result set that has passed the destination policy.
 ///
 /// The socket addresses are retained verbatim so callers connect to these
@@ -118,9 +117,7 @@ impl ValidatedDestinations {
     ///
     /// Duplicate socket addresses are removed while preserving resolver order.
     pub fn new(addresses: &[SocketAddr]) -> Result<Self, DestinationError> {
-        validate_dns_answers(
-            &addresses.iter().map(SocketAddr::ip).collect::<Vec<_>>(),
-        )?;
+        validate_dns_answers(&addresses.iter().map(SocketAddr::ip).collect::<Vec<_>>())?;
 
         let mut unique = Vec::with_capacity(addresses.len());
         for &address in addresses {
@@ -142,10 +139,7 @@ impl ValidatedDestinations {
     /// The duration is a total deadline across all candidate addresses, not a
     /// per-address timeout. The returned peer address is the address reported
     /// by the connected socket and must still be used for transport auditing.
-    pub fn connect_timeout(
-        &self,
-        timeout: Duration,
-    ) -> io::Result<(TcpStream, SocketAddr)> {
+    pub fn connect_timeout(&self, timeout: Duration) -> io::Result<(TcpStream, SocketAddr)> {
         if timeout.is_zero() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -193,7 +187,6 @@ mod tests {
     fn ip(value: &str) -> IpAddr {
         value.parse().expect("test IP address is valid")
     }
-
 
     #[test]
     fn validated_destinations_reject_mixed_dns_answers() {
