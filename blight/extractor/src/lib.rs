@@ -1,7 +1,7 @@
 //! Conservative extraction of schema.org JobPosting JSON-LD.
 //!
-//! This crate keeps extraction separate from employer-source transport,
-//! geolocation inference, salary conversion, and application actions.
+//! This crate parses supplied JSON-LD only. It performs no network requests,
+//! HTML scraping, geolocation inference, salary conversion, or application action.
 //! US-remote eligibility is verified only when the posting explicitly declares
 //! TELECOMMUTE and an applicantLocationRequirements entry naming the United States.
 
@@ -269,14 +269,14 @@ mod tests {
                 "name": "United States"
             },
             "employmentType": "FULL_TIME",
-            "experienceRequirements": "5 years",
+            "experienceRequirements": "7 years of systems engineering experience",
             "baseSalary": {
                 "@type": "MonetaryAmount",
                 "currency": "USD",
                 "value": {
                     "@type": "QuantitativeValue",
-                    "minValue": 150000,
-                    "maxValue": 220000,
+                    "minValue": 180000,
+                    "maxValue": 240000,
                     "unitText": "YEAR"
                 }
             }
@@ -284,42 +284,197 @@ mod tests {
     }
 
     #[test]
-    fn extracts_explicit_us_remote_job_posting() {
-        let result = extract_job_posting(&posting(), source()).unwrap();
-        assert_eq!(result.remote_us_eligibility, UsRemoteEligibility::VerifiedUsRemote);
-        assert_eq!(result.employer, "Example Systems");
-        assert_eq!(result.salary.unwrap().currency.as_deref(), Some("USD"));
+    fn extracts_primary_job_fields_and_explicit_us_remote_eligibility() {
+        let extracted = extract_job_posting(&posting(), source()).unwrap();
+        assert_eq!(extracted.title, "Senior Systems Engineer");
+        assert_eq!(extracted.employer, "Example Systems");
+        assert_eq!(
+            extracted.remote_us_eligibility,
+            UsRemoteEligibility::VerifiedUsRemote
+        );
+        assert_eq!(extracted.employment_type.as_deref(), Some("FULL_TIME"));
+        assert_eq!(
+            extracted.experience_requirement.as_deref(),
+            Some("7 years of systems engineering experience")
+        );
+        assert_eq!(
+            extracted.salary,
+            Some(Salary {
+                currency: Some("USD".into()),
+                minimum: Some("180000".into()),
+                maximum: Some("240000".into()),
+                unit: Some("YEAR".into())
+            })
+        );
     }
 
     #[test]
-    fn rejects_non_https_source_urls() {
+    fn searches_json_ld_graph_and_type_arrays() {
+        let document = json!({
+            "@graph": [
+                { "@type": "Organization", "name": "Example Systems" },
+                {
+                    "@type": ["Thing", "JobPosting"],
+                    "title": "Platform Engineer",
+                    "hiringOrganization": { "name": "Example Systems" }
+                }
+            ]
+        });
+        let extracted = extract_job_posting(&document, source()).unwrap();
+        assert_eq!(extracted.title, "Platform Engineer");
         assert_eq!(
-            extract_job_posting(&posting(), "http://careers.example.com/job"),
+            extracted.remote_us_eligibility,
+            UsRemoteEligibility::Unverified
+        );
+    }
+
+    #[test]
+    fn recognizes_schema_org_job_posting_iris() {
+        for type_name in [
+            "https://schema.org/JobPosting",
+            "http://schema.org/JobPosting",
+            "https://schema.org#JobPosting",
+            "http://schema.org#JobPosting",
+        ] {
+            let mut document = posting();
+            document["@type"] = Value::String(type_name.to_owned());
+            let extracted = extract_job_posting(&document, source()).unwrap();
+            assert_eq!(extracted.title, "Senior Systems Engineer");
+        }
+    }
+
+    #[test]
+    fn recognizes_schema_org_job_posting_iris_in_type_arrays() {
+        let mut document = posting();
+        document["@type"] =
+            serde_json::json!(["https://schema.org/Thing", "https://schema.org/JobPosting"]);
+        assert!(extract_job_posting(&document, source()).is_ok());
+    }
+
+    #[test]
+    fn does_not_accept_unrelated_type_iris_with_job_posting_suffix() {
+        let mut document = posting();
+        document["@type"] = Value::String("https://attacker.example/JobPosting".into());
+        assert_eq!(
+            extract_job_posting(&document, source()),
+            Err(ExtractError::NotJobPosting)
+        );
+    }
+
+    #[test]
+    fn does_not_infer_us_remote_from_telecommute_alone() {
+        let mut document = posting();
+        document
+            .as_object_mut()
+            .unwrap()
+            .remove("applicantLocationRequirements");
+        let extracted = extract_job_posting(&document, source()).unwrap();
+        assert_eq!(
+            extracted.remote_us_eligibility,
+            UsRemoteEligibility::Unverified
+        );
+    }
+
+    #[test]
+    fn does_not_infer_us_remote_from_us_location_without_telecommute() {
+        let mut document = posting();
+        document.as_object_mut().unwrap().remove("jobLocationType");
+        let extracted = extract_job_posting(&document, source()).unwrap();
+        assert_eq!(
+            extracted.remote_us_eligibility,
+            UsRemoteEligibility::Unverified
+        );
+    }
+
+    #[test]
+    fn rejects_non_job_posting_and_missing_required_identity() {
+        assert_eq!(
+            extract_job_posting(&json!({ "@type": "Organization" }), source()),
+            Err(ExtractError::NotJobPosting)
+        );
+        let mut document = posting();
+        document
+            .as_object_mut()
+            .unwrap()
+            .remove("hiringOrganization");
+        assert_eq!(
+            extract_job_posting(&document, source()),
+            Err(ExtractError::MissingField("hiringOrganization.name"))
+        );
+    }
+
+    #[test]
+    fn rejects_non_https_or_ambiguous_source_urls() {
+        for url in [
+            "http://careers.example.com/job",
+            "https://user@careers.example.com/job",
+            "https://careers.example.com/job with spaces",
+            "https:///job",
+        ] {
+            assert_eq!(
+                extract_job_posting(&posting(), url),
+                Err(ExtractError::InvalidJsonLd),
+                "expected rejection: {url}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_malformed_https_authorities() {
+        for url in [
+            "https://user@careers.example.com/job",
+            "https://careers.example.com:abc/job",
+            "https://careers.example.com:0/job",
+            "https://careers.example.com:65536/job",
+            "https://-invalid.example/job",
+            "https://careers..example.com/job",
+            "https://[not-ipv6]/job",
+            "https://[2001:db8::1/job",
+            "https://careers.example.com:8443:9/job",
+        ] {
+            assert_eq!(
+                extract_job_posting(&posting(), url),
+                Err(ExtractError::InvalidJsonLd),
+                "expected rejection: {url}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_backslash_in_source_authority() {
+        let url = format!(
+            "https://careers.example.com{}@attacker.example/job",
+            char::from(92)
+        );
+        assert_eq!(
+            extract_job_posting(&posting(), &url),
             Err(ExtractError::InvalidJsonLd)
         );
     }
 
     #[test]
-    fn missing_us_location_remains_unverified() {
-        let mut document = posting();
-        document.as_object_mut().unwrap().remove("applicantLocationRequirements");
-        let result = extract_job_posting(&document, source()).unwrap();
-        assert_eq!(result.remote_us_eligibility, UsRemoteEligibility::Unverified);
+    fn accepts_valid_dns_ports_and_bracketed_ipv6_authorities() {
+        for url in [
+            "https://careers.example.com/job",
+            "https://careers.example.com:8443/job",
+            "https://[2001:db8::1]/job",
+            "https://[2001:db8::1]:8443/job",
+        ] {
+            assert!(
+                extract_job_posting(&posting(), url).is_ok(),
+                "expected acceptance: {url}"
+            );
+        }
     }
 
     #[test]
-    fn missing_compensation_remains_unknown() {
+    fn missing_salary_and_experience_remain_unknown() {
         let mut document = posting();
-        document.as_object_mut().unwrap().remove("baseSalary");
-        let result = extract_job_posting(&document, source()).unwrap();
-        assert!(result.salary.is_none());
-    }
-
-    #[test]
-    fn missing_experience_remains_unknown() {
-        let mut document = posting();
-        document.as_object_mut().unwrap().remove("experienceRequirements");
-        let result = extract_job_posting(&document, source()).unwrap();
-        assert!(result.experience_requirement.is_none());
+        let object = document.as_object_mut().unwrap();
+        object.remove("baseSalary");
+        object.remove("experienceRequirements");
+        let extracted = extract_job_posting(&document, source()).unwrap();
+        assert_eq!(extracted.salary, None);
+        assert_eq!(extracted.experience_requirement, None);
     }
 }
