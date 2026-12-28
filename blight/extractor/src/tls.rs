@@ -19,9 +19,11 @@ fn client_config() -> Arc<ClientConfig> {
 
     Arc::clone(CONFIG.get_or_init(|| {
         let roots = RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-        let mut config = ClientConfig::builder()
-            .with_root_certificates(roots)
-            .with_no_client_auth();
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+        let builder = ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .expect("AWS-LC supports the safe TLS 1.2 and TLS 1.3 defaults");
+        let mut config = builder.with_root_certificates(roots).with_no_client_auth();
         config.alpn_protocols = vec![b"http/1.1".to_vec()];
         Arc::new(config)
     }))
@@ -89,8 +91,7 @@ mod tests {
         let destinations = ValidatedDestinations::new(&[address]).unwrap();
 
         let error = connect_tls(&destinations, "bad host name", Duration::from_secs(1))
-            .err()
-            .expect("invalid DNS name must fail");
+            .expect_err("invalid DNS name must fail");
         assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
     }
 
@@ -100,8 +101,7 @@ mod tests {
         let destinations = ValidatedDestinations::new(&[address]).unwrap();
 
         let error = connect_tls(&destinations, "example.com", Duration::ZERO)
-            .err()
-            .expect("zero timeout must fail");
+            .expect_err("zero timeout must fail");
         assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
     }
 
