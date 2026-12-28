@@ -142,6 +142,13 @@ fn defect_order(residual: u64, p: u64, precision: u32) -> u32 {
     order
 }
 
+fn increment_nodes_visited(nodes_visited: &mut u64) -> Result<(), LiftError> {
+    *nodes_visited = nodes_visited
+        .checked_add(1)
+        .ok_or(LiftError::NodeBudgetExceeded)?;
+    Ok(())
+}
+
 fn transition(
     transitions: &mut Vec<Transition>,
     level: u32,
@@ -239,7 +246,7 @@ pub fn solve_congruence(
                 let candidate = parent
                     .checked_add(digit.checked_mul(modulus).ok_or(LiftError::PrecisionOverflow)?)
                     .ok_or(LiftError::PrecisionOverflow)?;
-                nodes_visited += 1;
+                increment_nodes_visited(&mut nodes_visited)?;
 
                 // Left Glaive: the anti-feature is the exact modular residual.
                 if polynomial_evaluations >= config.max_nodes {
@@ -382,6 +389,16 @@ pub fn exhaustive_roots(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn node_visit_counter_overflow_fails_closed_without_wrapping() {
+        let mut nodes_visited = u64::MAX;
+        assert_eq!(
+            increment_nodes_visited(&mut nodes_visited),
+            Err(LiftError::NodeBudgetExceeded)
+        );
+        assert_eq!(nodes_visited, u64::MAX);
+    }
 
     #[test]
     fn right_glaive_power_sum_matches_left_glaive_horner_across_signed_polynomials() {
