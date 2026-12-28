@@ -7,6 +7,7 @@
 
 pub mod html;
 pub mod network_policy;
+pub mod tls;
 
 /// Maximum HTML document size accepted by the employer JobPosting extractor.
 pub const MAX_HTML_BYTES: usize = 5 * 1024 * 1024;
