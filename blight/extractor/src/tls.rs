@@ -112,8 +112,7 @@ mod tests {
     fn test_server_config() -> (Arc<ServerConfig>, RootCertStore) {
         let certified = generate_simple_self_signed(vec!["localhost".to_owned()]).unwrap();
         let certificate = certified.cert.der().clone();
-        let private_key =
-            PrivateKeyDer::try_from(certified.signing_key.serialize_der()).unwrap();
+        let private_key = PrivateKeyDer::try_from(certified.signing_key.serialize_der()).unwrap();
         let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
         let config = ServerConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
