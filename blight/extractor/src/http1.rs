@@ -34,7 +34,7 @@ pub fn read_response<R: BufRead, W: Write>(
         let raw = line(reader, LINE_LIMIT, &mut used, max_header_bytes)?
             .ok_or_else(|| data_error("truncated response headers"))?;
         if raw.is_empty() { break; }
-        if matches!(raw.first(), Some(b' ' | b'\t')) { return Err(data_error("obsolete folded header")); }
+        if raw.first().is_some_and(|byte| *byte == b' ' || *byte == b'\t') { return Err(data_error("obsolete folded header")); }
         headers.push(header(&raw)?);
     }
     let lengths: Vec<_> = headers.iter().filter(|(n, _)| n == "content-length").collect();
