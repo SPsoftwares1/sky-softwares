@@ -5,10 +5,10 @@
 //! US-remote eligibility is verified only when the posting explicitly declares
 //! TELECOMMUTE and an applicantLocationRequirements entry naming the United States.
 
+pub mod http1;
 pub mod html;
 pub mod network_policy;
 pub mod tls;
-pub mod http1;
 
 /// Maximum HTML document size accepted by the employer JobPosting extractor.
 pub const MAX_HTML_BYTES: usize = 5 * 1024 * 1024;
