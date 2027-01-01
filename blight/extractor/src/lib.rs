@@ -5,8 +5,8 @@
 //! US-remote eligibility is verified only when the posting explicitly declares
 //! TELECOMMUTE and an applicantLocationRequirements entry naming the United States.
 
-pub mod http1;
 pub mod html;
+pub mod http1;
 pub mod network_policy;
 pub mod tls;
 
