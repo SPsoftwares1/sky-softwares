@@ -6,6 +6,7 @@
 //! TELECOMMUTE and an applicantLocationRequirements entry naming the United States.
 
 pub mod html;
+pub mod http1;
 pub mod network_policy;
 pub mod tls;
 
