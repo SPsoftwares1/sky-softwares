@@ -46,7 +46,12 @@ pub fn read_response<R: BufRead, W: Write>(
         if raw.is_empty() {
             break;
         }
-        if raw.first().is_some_and(|byte| *byte == b' ' || *byte == b'\t') { return Err(data_error("obsolete folded header")); }
+        if raw
+            .first()
+            .is_some_and(|byte| *byte == b' ' || *byte == b'\t')
+        {
+            return Err(data_error("obsolete folded header"));
+        }
         headers.push(header(&raw)?);
     }
     let lengths: Vec<_> = headers
@@ -81,7 +86,12 @@ pub fn read_response<R: BufRead, W: Write>(
         until_eof(reader, sink, max_body_bytes)?
     };
     Ok((
-        HttpResponseHead { version, status, reason, headers },
+        HttpResponseHead {
+            version,
+            status,
+            reason,
+            headers,
+        },
         HttpResponseSummary { body_bytes },
     ))
 }
@@ -139,7 +149,9 @@ fn status_line_parse(raw: &[u8]) -> io::Result<(HttpVersion, u16, String)> {
         return Err(data_error("status outside valid range"));
     }
     let reason = p.next().unwrap_or_default().to_owned();
-    if reason.bytes().any(|b| b.is_ascii_control() && b != b'\t') { return Err(data_error("control in reason phrase")); }
+    if reason.bytes().any(|b| b.is_ascii_control() && b != b'\t') {
+        return Err(data_error("control in reason phrase"));
+    }
     Ok((version, status, reason))
 }
 
@@ -307,7 +319,12 @@ mod tests {
     #[test]
     fn rejects_duplicate_content_length() {
         assert_eq!(
-            parse(b"HTTP/1.1 200 OK\r\nContent-Length: 1\r\nContent-Length: 1\r\n\r\nx", 9).unwrap_err().kind(),
+            parse(
+                b"HTTP/1.1 200 OK\r\nContent-Length: 1\r\nContent-Length: 1\r\n\r\nx",
+                9
+            )
+            .unwrap_err()
+            .kind(),
             io::ErrorKind::InvalidData
         );
     }
@@ -315,7 +332,9 @@ mod tests {
     #[test]
     fn rejects_oversized_content_length() {
         assert_eq!(
-            parse(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\n", 5).unwrap_err().kind(),
+            parse(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\n", 5)
+                .unwrap_err()
+                .kind(),
             io::ErrorKind::InvalidData
         );
     }
@@ -323,7 +342,12 @@ mod tests {
     #[test]
     fn rejects_oversized_chunked_body() {
         assert_eq!(
-            parse(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n6\r\nabcdef\r\n0\r\n\r\n", 5).unwrap_err().kind(),
+            parse(
+                b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n6\r\nabcdef\r\n0\r\n\r\n",
+                5
+            )
+            .unwrap_err()
+            .kind(),
             io::ErrorKind::InvalidData
         );
     }
@@ -331,7 +355,12 @@ mod tests {
     #[test]
     fn rejects_chunk_size_overflow() {
         assert_eq!(
-            parse(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nFFFFFFFFFFFFFFFFF\r\n", u64::MAX).unwrap_err().kind(),
+            parse(
+                b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nFFFFFFFFFFFFFFFFF\r\n",
+                u64::MAX
+            )
+            .unwrap_err()
+            .kind(),
             io::ErrorKind::InvalidData
         );
     }
@@ -339,7 +368,9 @@ mod tests {
     #[test]
     fn rejects_unsupported_transfer_coding() {
         assert_eq!(
-            parse(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\n\r\n", 9).unwrap_err().kind(),
+            parse(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\n\r\n", 9)
+                .unwrap_err()
+                .kind(),
             io::ErrorKind::InvalidData
         );
     }
@@ -349,7 +380,9 @@ mod tests {
         let mut reader = Cursor::new(b"HTTP/1.1 200 OK\r\nX-Large: 123456789\r\n\r\n");
         let mut body = Vec::new();
         assert_eq!(
-            read_response(&mut reader, &mut body, 24, 9).unwrap_err().kind(),
+            read_response(&mut reader, &mut body, 24, 9)
+                .unwrap_err()
+                .kind(),
             io::ErrorKind::InvalidData
         );
     }
